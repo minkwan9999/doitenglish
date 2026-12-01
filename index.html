@@ -489,8 +489,9 @@ body{font-synthesis:none}
    업데이트할 때: VERSION 올리고 CHANGELOG 맨 위에 한 줄 추가
    ============================================================ */
 const APP_NAME = '두잇위드';
-const VERSION = '1.0.0';
+const VERSION = '1.0.1';
 const CHANGELOG = [
+  { v: '1.0.1', d: '2026-12-01', n: ['리포트 저장 후 목록 화면 대신 원래 화면으로 돌아가요.'] },
   { v: '1.0.0', d: '2026-12-01', n: ['두잇위드 1.0.0을 공개하고, 학습 항목과 다음 학습 목표 추천 문구를 관리할 수 있어요.'] },
   { v: '0.212.0', d: '2026-12-01', n: ['추천 코멘트 선택 시 기존 내용을 교체하고 직접 입력을 선택할 수 있어요.'] },
   { v: '0.211.0', d: '2026-12-01', n: ['출결 목록을 학년별로 묶어 제목 행을 표시해요.'] },
@@ -1919,7 +1920,7 @@ function ReportEditor({ report, students, existingReports = [], reportDefaults =
   </div>`;
 }
 
-function Reports({ S, today, selectedDate = today, onDateChange = () => {}, mutate, onShare, toast, onEditingChange = () => {}, cloudDefaultsReady = false, initialStudentId = 'all', createOnOpen = false, initialReportId = null, returnToStats = false, onReturnToStats = () => {} }) {
+function Reports({ S, today, selectedDate = today, onDateChange = () => {}, mutate, onShare, toast, onEditingChange = () => {}, cloudDefaultsReady = false, initialStudentId = 'all', createOnOpen = false, initialReportId = null, returnToStats = false, onReturnToStats = () => {}, onReturnToToday = () => {} }) {
   const students = S.students.slice().sort(sortByName);
   const [studentId, setStudentId] = useState(initialStudentId);
   const initialReport = initialReportId ? (S.reports || []).find(r => r.id === initialReportId) : createOnOpen ? (S.reports || []).find(r => r.studentId === initialStudentId && r.periodStart === selectedDate && r.periodEnd === selectedDate) : null;
@@ -1930,7 +1931,7 @@ function Reports({ S, today, selectedDate = today, onDateChange = () => {}, muta
   const reports = dateReports.filter(r => studentId === 'all' || r.studentId === studentId);
   const studentName = id => students.find(s => s.id === id)?.name || '삭제된 원생';
   const openEditor = report => { setEditing(report); onDateChange(report && report.periodEnd ? report.periodEnd : selectedDate); onEditingChange(true, !!(report && report.periodStart !== report.periodEnd)); };
-  const closeEditor = () => { setEditing(null); onEditingChange(false, false); };
+  const closeEditor = () => { if (returnToStats) { onReturnToStats(); return; } onReturnToToday(selectedDate); };
   useEffect(() => {
     const launchStudentId = editing && editing.studentId && editing.studentId !== 'all' ? editing.studentId : studentId !== 'all' ? studentId : initialStudentId;
     if (!createOnOpen || !launchStudentId || launchStudentId === 'all') return;
@@ -1974,7 +1975,7 @@ function Reports({ S, today, selectedDate = today, onDateChange = () => {}, muta
     if (duplicate) { toast(weekly ? '이 학생의 해당 주차 리포트가 이미 있어요. 기존 리포트를 수정해주세요.' : '이 학생의 해당 날짜 리포트가 이미 있어요. 기존 리포트를 수정해주세요.'); return; }
     mutate(n => { const i = n.reports.findIndex(r => r.id === report.id); if (i >= 0) n.reports[i] = report; else n.reports.push(report); });
     if (returnToStats) { onReturnToStats(); return; }
-    setStudentId(report.studentId); onDateChange(report.periodEnd); closeEditor();
+    setStudentId(report.studentId); onDateChange(report.periodEnd); onReturnToToday(report.periodEnd);
   };
   const remove = id => {
     if (armed !== id) { arm(id); return; }
@@ -2896,11 +2897,12 @@ function App() {
   };
   const goTodayFromReport = () => leaveReportTo(showToday);
   const goStatsFromReport = () => leaveReportTo(showStats);
-  const showReports = (studentId, reportDate, createNow = false) => {
+  const showReports = (studentId, reportDate) => {
     const targetDate = reportDate || date;
-    const existing = createNow ? S.reports.find(r => r.studentId === studentId && r.periodStart === targetDate && r.periodEnd === targetDate) : null;
-    setSettingsOpen(false); setAdminOpen(false); setStatsReturn(null); setStatsOpenStudentId(null); setStatsRestoreScroll(null); setReportMountKey(key => key + 1); setTab('reports'); setDate(targetDate); setReportStudentId(typeof studentId === 'string' ? studentId : 'all'); setReportEditing(createNow); setReportEditingWeekly(false); setReportEditingId(existing ? existing.id : null);
+    const existing = S.reports.find(r => r.studentId === studentId && r.periodStart === targetDate && r.periodEnd === targetDate);
+    setSettingsOpen(false); setAdminOpen(false); setStatsReturn(null); setStatsOpenStudentId(null); setStatsRestoreScroll(null); setReportMountKey(key => key + 1); setTab('reports'); setDate(targetDate); setReportStudentId(typeof studentId === 'string' ? studentId : 'all'); setReportEditing(true); setReportEditingWeekly(false); setReportEditingId(existing ? existing.id : null);
   };
+  const returnToTodayAt = targetDate => { setSettingsOpen(false); setAdminOpen(false); setReportEditing(false); setReportEditingWeekly(false); setReportEditingId(null); setStatsReturn(null); setStatsOpenStudentId(null); setStatsRestoreScroll(null); setReportStudentId('all'); setTab('today'); setDate(targetDate || date); };
   const editReportFromStats = report => { setStatsReturn({ ym, studentId: report.studentId, scrollY: window.scrollY }); setStatsOpenStudentId(report.studentId); setSettingsOpen(false); setAdminOpen(false); setReportMountKey(key => key + 1); setTab('reports'); setDate(report.periodEnd); setReportStudentId(report.studentId); setReportEditing(true); setReportEditingWeekly(report.periodStart !== report.periodEnd); setReportEditingId(report.id); };
   const returnToStats = () => {
     if (!statsReturn) return;
@@ -2942,10 +2944,10 @@ function App() {
         : settingsOpen
         ? html`<${Settings} S=${S} mutate=${mutate} replaceAll=${replaceAll} toast=${toast} date=${date} cloud=${cloud} onPreviewUpdate=${() => setUpdate({ v: '미리보기', note: '새 기능이 생겼어요. (이건 모양을 보는 미리보기예요)', preview: true })} />`
         : inReports
-          ? html`<${Reports} key=${reportMountKey} S=${S} today=${todayStr} selectedDate=${date} onDateChange=${setDate} mutate=${mutate} onShare=${shareReport} toast=${toast} onEditingChange=${handleReportEditingChange} cloudDefaultsReady=${cloud.reportDefaultsCloudSupported} initialStudentId=${reportStudentId} createOnOpen=${reportEditing && !reportEditingId} initialReportId=${reportEditingId} returnToStats=${!!statsReturn} onReturnToStats=${returnToStats} />`
+          ? html`<${Reports} key=${reportMountKey} S=${S} today=${todayStr} selectedDate=${date} onDateChange=${setDate} mutate=${mutate} onShare=${shareReport} toast=${toast} onEditingChange=${handleReportEditingChange} cloudDefaultsReady=${cloud.reportDefaultsCloudSupported} initialStudentId=${reportStudentId} createOnOpen=${reportEditing && !reportEditingId} initialReportId=${reportEditingId} returnToStats=${!!statsReturn} onReturnToStats=${returnToStats} onReturnToToday=${returnToTodayAt} />`
         : tab === 'today'
           ? html`<${Today} S=${S} date=${date} today=${todayStr} setAtt=${setAtt} toggleItem=${toggleItem}
-              goSettings=${() => setSettingsOpen(true)} backupDays=${backupDays} onReport=${st => showReports(st.id, date, true)} reverseName=${reverseName} setReverseName=${setReverseName} byGrade=${byGrade} setByGrade=${setByGrade} />`
+              goSettings=${() => setSettingsOpen(true)} backupDays=${backupDays} onReport=${st => showReports(st.id, date)} reverseName=${reverseName} setReverseName=${setReverseName} byGrade=${byGrade} setByGrade=${setByGrade} />`
           : html`<${Stats} S=${S} ym=${ym} copy=${copy} makeLink=${makeLink} onPreview=${onPreview} toast=${toast} cloud=${cloud} onEditReport=${editReportFromStats} onDeleteReport=${report => { mutate(n => { n.reports = n.reports.filter(r => r.id !== report.id); }); toast('리포트를 삭제했어요.'); }} initialOpenStudentId=${statsOpenStudentId} />`}
       <div className="ver">${APP_NAME} · v${VERSION}</div>
     </main>
