@@ -253,7 +253,9 @@ main.wrap{padding-bottom:calc(var(--tab-h) + 28px + var(--sab))}
 .ver{text-align:center;color:var(--muted);font-size:11px;margin:8px 0 0}
 @media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
 @media (max-width:360px){.sb{width:50px}.mrow .head,.mhead{grid-template-columns:1fr 32px 32px 32px 44px 40px}.section-nav button{min-width:50px;padding:0 6px;font-size:12px}.top .btns{gap:3px}.top .gear{padding:0 6px;font-size:12px}}
-.tbl .st .rpt-btn{width:auto;height:38px;margin:0 1px;padding:0 1px;min-width:0;overflow:hidden;white-space:nowrap;border:1px solid var(--accent);border-radius:10px;background:var(--surface);color:var(--accent);font-size:10px;font-weight:700}
+.tbl .st .rpt-mark{display:flex;align-items:center;justify-content:center;font-size:17px;font-weight:800;line-height:1}
+.tbl .st .rpt-mark.yes{color:var(--ok)}.tbl .st .rpt-mark.no{color:var(--abs)}
+.tbl .st .rpt-icon-btn{width:38px;height:38px;margin:0 auto;padding:0;border:1px solid var(--accent);border-radius:10px;background:var(--surface);color:var(--accent);font-size:19px;font-weight:700;line-height:1;cursor:pointer}
 @media (max-width:520px){.lr-form-meta{grid-template-columns:1fr;gap:0}.lr-edit-row{grid-template-columns:auto 24px minmax(48px,1fr) 120px auto;grid-template-rows:36px;gap:3px}.lr-row-area{gap:2px;font-size:12px}.lr-add-inline{width:24px;height:27px;min-width:24px;border-radius:7px;font-size:18px}.lr-edit-row>.lr-item-name{height:34px;padding:4px 5px;font-size:12px}.lr-edit-row>.link{font-size:11px;white-space:nowrap}.lr-quality-options{gap:2px}.lr-quality-btn{min-width:52px;height:28px;padding:0 3px;font-size:11px}.lr-parent{padding:8px 10px 24px}.lr-parent-head{padding:11px 10px;gap:6px}.lr-parent-title{gap:7px}.lr-parent-book{width:34px;height:30px}.lr-parent-head h1{font-size:15px}.lr-parent-head small{font-size:10px}.lr-parent-badge{min-width:108px;padding:5px;font-size:11px}.lr-parent-badge span{padding:3px 7px}.lr-parent-meta{grid-template-columns:1fr;gap:8px;padding:10px 12px}.lr-parent-meta>div+div{border-left:0;border-top:1px solid #a9b9d0;padding:8px 0 0}.lr-parent-meta strong{font-size:16px}.lr-table-head,.lr-parent-group{grid-template-columns:82px minmax(0,1fr)}.lr-table-head{grid-template-columns:82px minmax(0,1fr) minmax(86px,.8fr);font-size:12px;padding:8px 2px}.lr-parent-area{margin:4px 3px;padding:6px 2px}.lr-parent-area>span{font-size:20px}.lr-parent-area b{font-size:13px}.lr-parent-area small{font-size:8px}.lr-parent-item{grid-template-columns:minmax(0,1fr) minmax(86px,.8fr);font-size:12px}.lr-parent-item>span,.lr-parent-item>b{padding:7px 5px}.lr-parent-item>b{font-size:11px}.lr-parent-feedback h2,.lr-parent-next h2{font-size:15px}.lr-feedback-grid{grid-template-columns:1fr;gap:8px;padding:8px 10px 12px}.lr-feedback-grid .lr-parent-rating,.lr-feedback-grid .lr-understanding{padding-left:0;padding-right:0}.lr-feedback-grid>p{border-left:0;border-top:1px solid #bdcbe0;padding:10px 0 0}.lr-parent-rating,.lr-understanding{padding-left:10px;padding-right:10px}.lr-parent-feedback>p{margin-left:10px;margin-right:10px}.lr-preview-overlay{padding:0}.lr-preview-dialog{border-radius:0}.lr-preview-scroll .lr-parent{padding:8px 8px 20px}}
 @media (max-width:520px){.lr-table-head,.lr-parent-group{grid-template-columns:108px minmax(0,1fr)}.lr-table-head{grid-template-columns:108px minmax(0,1fr) minmax(86px,.8fr)}.lr-parent-area{gap:5px;margin:4px;padding:6px 5px}.lr-parent-area>span{font-size:20px}.lr-parent-area b{font-size:13px}.lr-parent-area small{font-size:8px}}
 
@@ -489,8 +491,11 @@ body{font-synthesis:none}
    업데이트할 때: VERSION 올리고 CHANGELOG 맨 위에 한 줄 추가
    ============================================================ */
 const APP_NAME = '두잇위드';
-const VERSION = '1.0.1';
+const VERSION = '1.0.4';
 const CHANGELOG = [
+  { v: '1.0.4', d: '2026-12-01', n: ['리포트 작성 화면에서 저장 전 미리보기 버튼을 제거해요.'] },
+  { v: '1.0.3', d: '2026-12-01', n: ['오늘 화면에서 리포트 작성 여부를 ○·×로 표시하고, 작성·수정 버튼을 아이콘으로 바꿔요.'] },
+  { v: '1.0.2', d: '2026-12-01', n: ['오늘 화면의 등원·지각·결석 버튼을 출결 버튼 하나로 합치고, 누를 때마다 상태가 바뀌어요.'] },
   { v: '1.0.1', d: '2026-12-01', n: ['리포트 저장 후 목록 화면 대신 원래 화면으로 돌아가요.'] },
   { v: '1.0.0', d: '2026-12-01', n: ['두잇위드 1.0.0을 공개하고, 학습 항목과 다음 학습 목표 추천 문구를 관리할 수 있어요.'] },
   { v: '0.212.0', d: '2026-12-01', n: ['추천 코멘트 선택 시 기존 내용을 교체하고 직접 입력을 선택할 수 있어요.'] },
@@ -1427,7 +1432,8 @@ function Today({ S, date, today, setAtt, toggleItem, goSettings, backupDays, onR
   const recs = S.att[date] || {};
   const hws = S.hw[date] || {};
   const attendanceItems = S.items.slice(0, 5);
-  const cols = '58px repeat(' + (4 + attendanceItems.length) + ', minmax(0, 1fr))';
+  const reportStudents = new Set((S.reports || []).filter(r => r.periodStart === date && r.periodEnd === date).map(r => r.studentId));
+  const cols = '58px 58px repeat(' + attendanceItems.length + ', minmax(0, 1fr)) 30px 42px';
   const studentGroups = [];
   list.forEach(st => {
     const groupLabel = !byGrade ? '' : st.schoolLevel ? st.schoolLevel + (st.grade ? ' ' + st.grade + '학년' : ' · 학년 미지정') : '학년 미지정';
@@ -1453,10 +1459,10 @@ function Today({ S, date, today, setAtt, toggleItem, goSettings, backupDays, onR
             <button className="sort-toggle" type="button" aria-label="학년 정렬 방식" aria-pressed=${byGrade} onClick=${() => setByGrade(!byGrade)}>${byGrade ? '학년별' : '학년무관'}</button>
             <span></span>
           </div>
-          ${help && html`<div className="gnote">출결은 눌러서 등원, 지각, 결석을 고르세요. 같은 버튼을 다시 누르면 빈칸이 돼요. 숙제는 기본이 없음이고, 누를 때마다 ○(완료), △(일부), ✕(안함), 없음이에요.</div>`}
+          ${help && html`<div className="gnote">출결 버튼을 누를 때마다 등원 → 지각 → 결석 → 미입력 순서로 바뀌어요. 숙제는 기본이 없음이고, 누를 때마다 ○(완료), △(일부), ✕(안함), 없음이에요.</div>`}
           <div className="thead" style=${{ gridTemplateColumns: cols }}>
-            <span className="c-name">이름</span><span>등원</span><span>지각</span><span>결석</span>
-            ${attendanceItems.map((it, i) => html`<span key=${it.id} className=${i === 0 ? 'hw0' : ''}>${it.label}</span>`)}<span>리포트</span>
+            <span className="c-name">이름</span><span>출결</span>
+            ${attendanceItems.map((it, i) => html`<span key=${it.id} className=${i === 0 ? 'hw0' : ''}>${it.label}</span>`)}<span style=${{ gridColumn: 'span 2' }}>리포트</span>
           </div>
           ${studentGroups.flatMap(group => [byGrade && html`<div className="grade-group">${group.label} · ${group.students.length}명</div>`, ...group.students.map(st => {
             const rec = recs[st.id];
@@ -1464,14 +1470,14 @@ function Today({ S, date, today, setAtt, toggleItem, goSettings, backupDays, onR
             const x = (hws[st.id] && hws[st.id].x) || {};
             return html`<div className=${'st' + (eff === 'a' ? ' absent' : '')} key=${st.id} style=${{ gridTemplateColumns: cols }}>
               <div className="nm">${st.name}</div>
-              ${[['p', '등원'], ['l', '지각'], ['a', '결석']].map(([k, label]) => html`
-                <button key=${k} className=${'sb ' + k + (eff === k ? ' on' : '')}
-                  aria-label=${st.name + ' ' + label} aria-pressed=${eff === k} onClick=${() => setAtt(st, k)}>${eff === k ? label : '\u00a0'}</button>`)}
+              <button className=${'sb ' + (eff || 'empty') + (eff ? ' on' : '')}
+                aria-label=${st.name + ' 출결 ' + (eff === 'p' ? '등원' : eff === 'l' ? '지각' : eff === 'a' ? '결석' : '미입력') + ', 눌러 다음 상태로 변경'} aria-pressed=${!!eff} onClick=${() => setAtt(st)}>${eff === 'p' ? '등원' : eff === 'l' ? '지각' : eff === 'a' ? '결석' : '\u00a0'}</button>
               ${attendanceItems.map((it, i) => {
                 const v = x[it.id] === 'd' || x[it.id] === 'h' || x[it.id] === 'n' ? x[it.id] : '';
                 return html`<button key=${it.id} className=${'hwc' + (v ? ' ' + v : '') + (i === 0 ? ' hw0' : '')} aria-label=${st.name + ' ' + it.label + ' ' + (v === 'd' ? '완료' : v === 'h' ? '일부' : v === 'n' ? '안함' : '없음')} onClick=${() => toggleItem(st, it.id)}>${v === 'd' ? '○' : v === 'h' ? '△' : v === 'n' ? '✕' : '없음'}</button>`;
               })}
-              <button className="rpt-btn" aria-label=${st.name + ' 리포트'} onClick=${() => onReport(st)}>리포트</button>
+              <span className=${'rpt-mark ' + (reportStudents.has(st.id) ? 'yes' : 'no')} aria-label=${reportStudents.has(st.id) ? '리포트 작성됨' : '리포트 미작성'}>${reportStudents.has(st.id) ? '○' : '×'}</span>
+              <button className="rpt-icon-btn" aria-label=${st.name + ' 리포트 ' + (reportStudents.has(st.id) ? '수정' : '작성')} title=${reportStudents.has(st.id) ? '리포트 수정' : '리포트 작성'} onClick=${() => onReport(st)}>${reportStudents.has(st.id) ? '✎' : '＋'}</button>
             </div>`;
           })])}
         </div>`}
@@ -1814,7 +1820,6 @@ const reportWeekOptions = today => {
 function ReportEditor({ report, students, existingReports = [], reportDefaults = null, onSaveDefaults = () => {}, reportItemTemplates = [], onSaveItemTemplates = () => {}, reportCommentTemplates = DEFAULT_REPORT_COMMENT_TEMPLATES, onSaveCommentTemplates = () => {}, reportNextStepTemplates = DEFAULT_REPORT_NEXT_STEP_TEMPLATES, onSaveNextStepTemplates = () => {}, cloudDefaultsReady = false, initialStudentId, selectedDate, today, room = '', attendance = {}, homeworkRecords = {}, onDateChange = () => {}, onSave, onCancel, onReturnToStats = null }) {
   const studentId = report ? report.studentId : initialStudentId;
   const studentName = students.find(s => s.id === studentId)?.name || '';
-  const [previewOpen, setPreviewOpen] = useState(false);
   const [commentManagerOpen, setCommentManagerOpen] = useState(false);
   const [commentDrafts, setCommentDrafts] = useState([]);
   const [nextStepManagerOpen, setNextStepManagerOpen] = useState(false);
@@ -1874,7 +1879,6 @@ function ReportEditor({ report, students, existingReports = [], reportDefaults =
     && payload.feedback.attitude > 0 && payload.feedback.homework > 0
     && payload.groups.some(g => g.items.some(i => i.label.trim()));
   const displayPeriod = reportDisplayPeriod(periodStart, periodEnd);
-  const previewData = { room, student_name: studentName || '학생', period_start: periodStart, period_end: periodEnd, attendance_records: reportAttendanceRecords(attendance, studentId, displayPeriod.start, displayPeriod.end), attendance_history: reportAttendanceHistory(attendance, studentId, displayPeriod.end), homework_history: reportHomeworkHistory(homeworkRecords, studentId, displayPeriod.end), payload };
   return html`<div>
   <div className="card">
     <div className="lr-report-head-blocks"><div className="lr-report-title-block">${report ? '일일 학습 리포트 수정' : '일일 학습 리포트 작성'}</div><div className="lr-report-student-block"><small>학생</small><b>${studentName}</b></div></div>
@@ -1909,12 +1913,11 @@ function ReportEditor({ report, students, existingReports = [], reportDefaults =
     <div className="lr-comment-tools"><select className="inp" aria-label="추천 학습 목표 선택" value="" onChange=${e => { addNextStepTemplate(e.target.value); e.target.value = ''; }}><option value="">추천 목표 선택</option><option value="__direct__">직접 입력</option>${cleanReportNextStepTemplates(reportNextStepTemplates).map((text, i) => html`<option key=${i} value=${text}>${text.length > 38 ? text.slice(0, 38) + '…' : text}</option>`)}</select><button className="btn sm" type="button" onClick=${openNextStepManager}>문구 관리</button></div>
     ${payload.nextSteps.map((step, i) => html`<div className="lr-next-row" key=${i}><input className="inp" maxLength="120" placeholder="예: 구문 시험 오답 복습" value=${step} onChange=${e => setNextStep(i, e.target.value)} /><button className="link" onClick=${() => setPayload(p => ({ ...p, nextSteps: p.nextSteps.filter((_, j) => j !== i) }))}>삭제</button></div>`)}
     <button className="link" onClick=${() => setPayload(p => ({ ...p, nextSteps: [...p.nextSteps, ''] }))}>+ 목표 추가</button>
-    <div className="btns" style=${{ marginTop: '14px' }}><button className="btn" type="button" onClick=${() => setPreviewOpen(true)}>작성 중 리포트 미리보기</button><button className="btn pri" disabled=${!ready} onClick=${() => {
+    <div className="btns" style=${{ marginTop: '14px' }}><button className="btn pri" disabled=${!ready} onClick=${() => {
       const savedPayload = { ...payload, groups: payload.groups.map(g => ({ ...g, items: g.items.filter(i => i.label.trim()).map(i => { const result = (i.result || '').trim(); const rating = i.rating || (i.selected ? 'good' : ''); return { id: i.id, label: i.label.trim(), result: result === '완료' || result === '미완료' ? '' : result, rating, selected: rating === 'good', custom: !!i.custom }; }) })), nextSteps: payload.nextSteps.map(x => x.trim()).filter(Boolean) };
       onSave({ id: report ? report.id : uid(), shareToken: report && report.shareToken ? report.shareToken : newToken(), studentId, periodStart, periodEnd, payload: savedPayload, updatedAt: new Date().toISOString() });
     }}>${onReturnToStats ? '저장 후 현황으로' : '저장'}</button>${onReturnToStats ? html`<button className="btn" type="button" onClick=${() => { if (window.confirm('저장하지 않은 수정 내용은 사라져요. 현황으로 돌아갈까요?')) onReturnToStats(); }}>현황으로 돌아가기</button>` : html`<button className="btn" type="button" onClick=${onCancel}>취소</button>`}</div>
   </div>
-  ${previewOpen && html`<div className="lr-preview-overlay" role="presentation" onClick=${e => { if (e.target === e.currentTarget) setPreviewOpen(false); }}><div className="lr-preview-dialog" role="dialog" aria-modal="true" aria-label="학부모 화면 미리보기"><div className="lr-preview-toolbar"><h2>학부모 화면 미리보기 · 저장 전</h2><button className="btn sm" type="button" onClick=${() => setPreviewOpen(false)} style=${{ color: '#fff', borderColor: 'rgba(255,255,255,.6)' }}>닫기</button></div><div className="lr-preview-scroll"><${ParentLearningReport} data=${previewData} state="ok" /></div></div></div>`}
   ${commentManagerOpen && html`<div className="lr-comment-overlay" role="presentation" onClick=${e => { if (e.target === e.currentTarget) setCommentManagerOpen(false); }}><div className="lr-comment-dialog" role="dialog" aria-modal="true" aria-label="추천 코멘트 관리"><div className="lr-comment-toolbar"><h2>추천 코멘트 관리</h2><button className="btn sm" type="button" onClick=${() => setCommentManagerOpen(false)}>닫기</button></div><div className="lr-comment-content"><p className="note">저장한 문구는 다음 리포트에서도 선택할 수 있어요.</p>${commentDrafts.length === 0 && html`<p className="empty">등록된 문구가 없어요. 문구를 추가해 주세요.</p>`}${commentDrafts.map((entry, i) => html`<div className="lr-comment-draft" key=${entry.id}><label>문구 ${i + 1}</label><textarea className="ta" maxLength="1000" value=${entry.text} placeholder="학부모님께 전할 추천 코멘트" onInput=${e => setCommentDrafts(xs => xs.map(x => x.id === entry.id ? { ...x, text: e.target.value } : x))} /><button className="btn sm danger" type="button" onClick=${() => setCommentDrafts(xs => xs.filter(x => x.id !== entry.id))}>삭제</button></div>`)}<button className="btn" type="button" onClick=${() => setCommentDrafts(xs => [...xs, { id: uid(), text: '' }])}>+ 문구 추가</button></div><div className="lr-comment-actions"><button className="btn" type="button" onClick=${() => setCommentManagerOpen(false)}>취소</button><button className="btn pri" type="button" disabled=${commentDrafts.some(x => !x.text.trim())} onClick=${() => { onSaveCommentTemplates(commentDrafts.map(x => x.text.trim())); setCommentManagerOpen(false); }}>저장</button></div></div></div>`}
   ${nextStepManagerOpen && html`<div className="lr-comment-overlay" role="presentation" onClick=${e => { if (e.target === e.currentTarget) setNextStepManagerOpen(false); }}><div className="lr-comment-dialog" role="dialog" aria-modal="true" aria-label="추천 학습 목표 관리"><div className="lr-comment-toolbar"><h2>추천 학습 목표 관리</h2><button className="btn sm" type="button" onClick=${() => setNextStepManagerOpen(false)}>닫기</button></div><div className="lr-comment-content"><p className="note">저장한 목표는 다음 리포트에서도 선택할 수 있어요.</p>${nextStepDrafts.length === 0 && html`<p className="empty">등록된 목표가 없어요. 목표를 추가해 주세요.</p>`}${nextStepDrafts.map((entry, i) => html`<div className="lr-comment-draft" key=${entry.id}><label>목표 ${i + 1}</label><textarea className="ta" maxLength="500" value=${entry.text} placeholder="다음 학습 목표" onInput=${e => setNextStepDrafts(xs => xs.map(x => x.id === entry.id ? { ...x, text: e.target.value } : x))} /><button className="btn sm danger" type="button" onClick=${() => setNextStepDrafts(xs => xs.filter(x => x.id !== entry.id))}>삭제</button></div>`)}<button className="btn" type="button" onClick=${() => setNextStepDrafts(xs => [...xs, { id: uid(), text: '' }])}>+ 목표 추가</button></div><div className="lr-comment-actions"><button className="btn" type="button" onClick=${() => setNextStepManagerOpen(false)}>취소</button><button className="btn pri" type="button" disabled=${nextStepDrafts.some(x => !x.text.trim())} onClick=${() => { onSaveNextStepTemplates(nextStepDrafts.map(x => x.text.trim())); setNextStepManagerOpen(false); }}>저장</button></div></div></div>`}  ${itemManagerOpen && html`<div className="lr-comment-overlay" role="presentation" onClick=${e => { if (e.target === e.currentTarget) setItemManagerOpen(false); }}><div className="lr-comment-dialog" role="dialog" aria-modal="true" aria-label="학습 항목 관리"><div className="lr-comment-toolbar"><h2>학습 항목 관리</h2><button className="btn sm" type="button" onClick=${() => setItemManagerOpen(false)}>닫기</button></div><div className="lr-comment-content"><p className="note">영역별 자주 쓰는 항목을 저장해 두면 다음 리포트에서 눌러 바로 추가할 수 있어요.</p>${itemTemplateDrafts.map(group => { const area = REPORT_AREAS.find(candidate => candidate.key === group.key); return html`<section className="lr-item-template-area" key=${group.key}><h3>${area ? area.icon + ' ' + area.label : group.key}</h3>${group.items.map((entry, index) => html`<div className="lr-item-template-draft" key=${entry.id}><input className="inp" maxLength="100" aria-label=${(area?.label || group.key) + ' 저장 항목 ' + (index + 1)} value=${entry.text} placeholder="저장할 학습 항목" onInput=${e => setItemTemplateDrafts(groups => groups.map(saved => saved.key === group.key ? { ...saved, items: saved.items.map(item => item.id === entry.id ? { ...item, text: e.target.value } : item) } : saved))} /><button className="btn sm danger" type="button" onClick=${() => setItemTemplateDrafts(groups => groups.map(saved => saved.key === group.key ? { ...saved, items: saved.items.filter(item => item.id !== entry.id) } : saved))}>삭제</button></div>`)}<button className="btn sm" type="button" onClick=${() => setItemTemplateDrafts(groups => groups.map(saved => saved.key === group.key ? { ...saved, items: [...saved.items, { id: uid(), text: '' }] } : saved))}>+ ${area?.label || '항목'} 추가</button></section>`; })}</div><div className="lr-comment-actions"><button className="btn" type="button" onClick=${() => setItemManagerOpen(false)}>취소</button><button className="btn pri" type="button" disabled=${itemTemplateDrafts.some(group => group.items.some(item => !item.text.trim()))} onClick=${() => { onSaveItemTemplates(itemTemplateDrafts.map(group => ({ key: group.key, items: group.items.map(item => item.text.trim()) }))); setItemManagerOpen(false); }}>저장</button></div></div></div>`}
   </div>`;
@@ -2791,14 +2794,15 @@ function App() {
   const replaceAll = n => setS(n);
   const toast = t => { setMsg(t); clearTimeout(tmr.current); tmr.current = setTimeout(() => setMsg(''), 2600); };
 
-  /* 출결: 누르면 그 칸으로 저장, 같은 버튼을 다시 누르면 빈칸으로 돌아감 */
-  const setAtt = (st, k) => {
+  /* 출결: 하나의 버튼에서 미입력 → 등원 → 지각 → 결석 → 미입력 순서로 변경 */
+  const setAtt = st => {
     if (date > todayStr) return;
     const cur = (S.att[date] || {})[st.id];
     mutate(n => {
       if (date < n.start) n.start = date;
       n.att[date] = n.att[date] || {};
-      if (cur && cur.s === k) delete n.att[date][st.id]; else n.att[date][st.id] = { s: k, t: '' };
+      const next = { '': 'p', p: 'l', l: 'a', a: '' }[cur && cur.s || ''];
+      if (!next) delete n.att[date][st.id]; else n.att[date][st.id] = { s: next, t: '' };
     });
   };
   /* 숙제: 누른 칸만 저장. 없음(기본) → 완료 → 일부 → 안함 → 없음 */
