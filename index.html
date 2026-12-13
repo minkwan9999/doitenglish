@@ -491,8 +491,9 @@ body{font-synthesis:none}
    업데이트할 때: VERSION 올리고 CHANGELOG 맨 위에 한 줄 추가
    ============================================================ */
 const APP_NAME = '두잇위드';
-const VERSION = '1.0.4';
+const VERSION = '1.0.5';
 const CHANGELOG = [
+  { v: '1.0.5', d: '2026-12-13', n: ['관리자 화면에서 계정별 방문 수와 실제 화면 사용 시간을 확인할 수 있어요.'] },
   { v: '1.0.4', d: '2026-12-01', n: ['리포트 작성 화면에서 저장 전 미리보기 버튼을 제거해요.'] },
   { v: '1.0.3', d: '2026-12-01', n: ['오늘 화면에서 리포트 작성 여부를 ○·×로 표시하고, 작성·수정 버튼을 아이콘으로 바꿔요.'] },
   { v: '1.0.2', d: '2026-12-01', n: ['오늘 화면의 등원·지각·결석 버튼을 출결 버튼 하나로 합치고, 누를 때마다 상태가 바뀌어요.'] },
@@ -2311,8 +2312,86 @@ async function downloadFile(name, buf) {
   return 'saved';
 }
 
+function useUsageTracking(user, page) {
+  const sessionRef = useRef(null);
+  const activeSinceRef = useRef(null);
+  const elapsedRef = useRef(0);
+  const pagesRef = useRef({});
+  const pendingRef = useRef(Promise.resolve());
+
+  useEffect(() => {
+    if (!sb || !user || !user.id) return undefined;
+    const current = {
+      id: (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : 'u' + Date.now().toString(36) + Math.random().toString(36).slice(2),
+      ownerId: user.id,
+      startedAt: new Date().toISOString(),
+    };
+    sessionRef.current = current;
+    elapsedRef.current = 0;
+    pagesRef.current = {};
+    activeSinceRef.current = document.visibilityState === 'visible' ? performance.now() : null;
+
+    const duration = () => elapsedRef.current + (activeSinceRef.current === null ? 0 : Math.floor((performance.now() - activeSinceRef.current) / 1000));
+    const flush = ended => {
+      const c = sessionRef.current;
+      if (!c || c !== current) return;
+      const lastSeenAt = new Date().toISOString();
+      const body = {
+        p_session_id: c.id,
+        p_started_at: c.startedAt,
+        p_last_seen_at: lastSeenAt,
+        p_duration_seconds: duration(),
+        p_page_counts: Object.assign({}, pagesRef.current),
+        p_ended: !!ended,
+      };
+      pendingRef.current = pendingRef.current.then(() => sb.rpc('record_usage_session', body)).catch(() => {});
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') {
+        if (activeSinceRef.current !== null) elapsedRef.current += Math.max(0, Math.floor((performance.now() - activeSinceRef.current) / 1000));
+        activeSinceRef.current = null;
+        flush(false);
+      } else if (activeSinceRef.current === null) activeSinceRef.current = performance.now();
+    };
+    const onPageHide = () => {
+      if (activeSinceRef.current !== null) elapsedRef.current += Math.max(0, Math.floor((performance.now() - activeSinceRef.current) / 1000));
+      activeSinceRef.current = null;
+      flush(true);
+    };
+    const timer = setInterval(() => flush(false), 30000);
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('pagehide', onPageHide);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('pagehide', onPageHide);
+      onPageHide();
+      sessionRef.current = null;
+    };
+  }, [user && user.id]);
+
+  useEffect(() => {
+    const c = sessionRef.current;
+    if (!c || !page || document.visibilityState !== 'visible') return;
+    pagesRef.current[page] = (pagesRef.current[page] || 0) + 1;
+    const lastSeenAt = new Date().toISOString();
+    const body = {
+      p_session_id: c.id,
+      p_started_at: c.startedAt,
+      p_last_seen_at: lastSeenAt,
+      p_duration_seconds: elapsedRef.current + (activeSinceRef.current === null ? 0 : Math.floor((performance.now() - activeSinceRef.current) / 1000)),
+      p_page_counts: Object.assign({}, pagesRef.current),
+      p_ended: false,
+    };
+    pendingRef.current = pendingRef.current.then(() => sb.rpc('record_usage_session', body)).catch(() => {});
+  }, [page, user && user.id]);
+}
+
 function Admin({ toast, myEmail }) {
   const [rows, setRows] = useState(null);
+  const [usageRows, setUsageRows] = useState(null);
+  const [usagePeriod, setUsagePeriod] = useState('30');
+  const [usageErr, setUsageErr] = useState('');
   const [err, setErr] = useState('');
   const [em, setEm] = useState('');
   const [busy, setBusy] = useState(false);
@@ -2348,6 +2427,23 @@ function Admin({ toast, myEmail }) {
     setResetInfo({ email, pw });
   };
   const dateText = t => new Date(t).toLocaleDateString('ko-KR', { month: 'numeric', day: 'numeric' });
+  const loadUsage = async () => {
+    setUsageRows(null); setUsageErr('');
+    try {
+      const { data, error } = await sb.rpc('admin_usage_summary', { p_days: usagePeriod === 'all' ? null : Number(usagePeriod) });
+      if (error) { setUsageErr(/admin_usage_summary|function.*not found|schema cache/i.test(String(error.message || error)) ? '이용량 기록을 시작하려면 database/usage_analytics.sql을 Supabase에 적용해주세요.' : errText(error)); setUsageRows([]); }
+      else setUsageRows(data || []);
+    } catch (error) { setUsageErr(errText(error)); setUsageRows([]); }
+  };
+  useEffect(() => { loadUsage(); }, [usagePeriod]);
+  const durationText = value => {
+    const seconds = Math.max(0, Number(value) || 0);
+    const mins = Math.floor(seconds / 60);
+    if (mins < 1) return seconds ? '1분 미만' : '0분';
+    const hours = Math.floor(mins / 60);
+    return hours ? hours + '시간 ' + (mins % 60 ? (mins % 60) + '분' : '') : mins + '분';
+  };
+  const usagePageNames = { today: '출결', stats: '현황', reports: '리포트', settings: '설정', admin: '관리자' };
   return html`<div>
     ${resetInfo && html`<div className="card" role="alert" style=${{ borderColor: 'var(--link)' }}>
       <div className="chead"><h2>새 비밀번호</h2><button className="btn sm" onClick=${() => setResetInfo(null)}>닫기</button></div>
@@ -2356,6 +2452,24 @@ function Admin({ toast, myEmail }) {
       <div className="btns"><button className="btn sm pri" onClick=${async () => { const ok = await copyText(resetInfo.pw); toast(ok ? '비밀번호를 복사했어요' : '길게 눌러 복사해주세요'); }}>복사</button></div>
       <p style=${{ margin: '10px 0 0' }}>이 비밀번호를 그 사람에게 전달해주세요. 그 사람 폰은 로그아웃되어 가입 화면이 나와요. 이메일과 이 비밀번호를 넣고 가입을 누르면 들어가져요. 들어간 뒤 설정에서 본인 비밀번호로 바꾸라고 안내해주세요. 이 창을 닫으면 이 비밀번호는 다시 볼 수 없어요.</p>
     </div>`}
+    <div className="card">
+      <div className="chead"><h2>앱 이용 현황</h2>
+        <select className="inp" aria-label="이용 현황 기간" value=${usagePeriod} style=${{ width: 'auto', height: '38px', padding: '0 8px' }} onChange=${e => setUsagePeriod(e.target.value)}>
+          <option value="7">최근 7일</option><option value="30">최근 30일</option><option value="all">전체</option>
+        </select>
+        <button className="btn sm" onClick=${loadUsage}>새로고침</button>
+      </div>
+      <p>로그인한 선생님 계정의 방문 세션과 화면이 열린 시간만 집계해요. 학생 기록, 위치, 기기 정보는 수집하지 않아요.</p>
+      ${usageErr && html`<p style=${{ color: 'var(--abs)' }} role="alert">${usageErr}</p>`}
+      ${usageRows === null && !usageErr && html`<p>불러오는 중이에요…</p>`}
+      ${usageRows && !usageErr && usageRows.length === 0 && html`<p>선택한 기간의 이용 기록이 아직 없어요.</p>`}
+      ${(usageRows || []).map(r => html`<div className="srow" key=${r.user_email}>
+        <div className="info"><b>${r.user_email}</b>
+          <small>방문 ${Number(r.visits) || 0}회 · ${Number(r.active_days) || 0}일 사용 · 총 ${durationText(r.duration_seconds)} · 최근 ${r.last_seen_at ? dateText(r.last_seen_at) : '기록 없음'}</small>
+          <small>${Object.entries(r.page_counts || {}).filter(([, n]) => Number(n) > 0).map(([key, n]) => (usagePageNames[key] || key) + ' ' + n + '회').join(' · ') || '화면 이동 기록 없음'}</small>
+        </div>
+      </div>`)}
+    </div>
     <div className="card">
       <div className="chead"><h2>등록된 이메일</h2></div>
       <p>여기에 등록된 이메일만 가입하고 로그인할 수 있어요. 지워도 그 사람의 기록은 남아 있고 로그인만 막혀요.</p>
@@ -2612,6 +2726,7 @@ function Settings({ S, mutate, replaceAll, toast, date, cloud, onPreviewUpdate }
           ${chg.msg && html`<p style=${{ margin: '8px 0 0', color: 'var(--abs)' }} role="alert">${chg.msg}</p>`}
         </div>`}
         <p>${cloud.session.user.email}로 로그인됨. ${cloud.needsChoice ? '기기 데이터와 클라우드 데이터 중 하나를 선택해주세요.' : cloud.status.s === 'pulled' ? '클라우드에서 기록을 불러왔어요.' : cloud.status.s === 'error' ? '올리지 못한 기록이 ' + cloud.pendingN + '건 있어요: ' + cloud.status.err : cloud.pendingN > 0 ? '올릴 기록이 ' + cloud.pendingN + '건 대기 중이에요.' : cloud.status.last ? '모두 올라갔어요. (마지막 ' + new Date(cloud.status.last).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' }) + ')' : '아직 올린 기록이 없어요.'}</p>
+        <p style=${{ marginTop: '4px' }}>앱 이용 현황을 위해 로그인 계정, 방문 세션, 화면별 이동 횟수와 앱이 화면에 보이는 시간을 Supabase에 기록해요.</p>
         ${cloud.needsChoice && html`<div className="banner" role="alert">
           <b>이 브라우저에 저장된 기록이 있어요.</b>
           <p style=${{ margin: '4px 0 0' }}>기기 원생 ${cloud.needsChoice.localCount}명, 이 계정 클라우드 원생 ${cloud.needsChoice.cloudCount}명. 자동 업로드를 멈췄어요. 클라우드에서 불러오면 이 기기의 데이터가 바뀝니다.</p>
@@ -2776,6 +2891,8 @@ function App() {
   }, [reportToken, parentReportTry]);
   const skipDiff = useRef(false);
   const cloud = useCloud(S, setS, skipDiff);
+  const usagePage = isParent || localReportPreview ? null : settingsOpen ? 'settings' : adminOpen && cloud.isAdmin ? 'admin' : tab === 'stats' ? 'stats' : tab === 'reports' ? 'reports' : 'today';
+  useUsageTracking(cloud.session && cloud.session.user, usagePage);
   useEffect(() => { if (cloud.restored > 0) toast('클라우드에서 기록을 가져왔어요'); }, [cloud.restored]);
   useEffect(() => { if (!isParent) saveState(S); }, [S, isParent]);
   useEffect(() => {
