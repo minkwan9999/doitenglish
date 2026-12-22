@@ -493,8 +493,9 @@ body{font-synthesis:none}
    업데이트할 때: VERSION 올리고 CHANGELOG 맨 위에 한 줄 추가
    ============================================================ */
 const APP_NAME = '두잇위드';
-const VERSION = '1.0.17';
+const VERSION = '1.0.18';
 const CHANGELOG = [
+  { v: '1.0.18', d: '2026-12-22', n: ['오늘 화면의 학교급 필터에 전체 버튼을 추가해 모든 원생을 다시 볼 수 있어요.'] },
   { v: '1.0.17', d: '2026-12-22', n: ['현황의 각 리포트를 리포트 1, 2처럼 별도 표로 나눠 보여줘요.'] },
   { v: '1.0.16', d: '2026-12-22', n: ['숙제 항목 글자 수를 3자/5자처럼 표시해 의미를 분명히 해요.'] },
   { v: '1.0.15', d: '2026-12-22', n: ['숙제 항목 비우기 버튼을 기존 닫기 버튼과 같은 크기와 모양으로 맞춰요.'] },
@@ -1547,6 +1548,7 @@ function Today({ S, date, today, setAtt, toggleItem, goSettings, backupDays, onR
     <button className="link" aria-expanded=${help} onClick=${() => setHelp(!help)}>사용법 ${help ? '▴' : '▾'}</button>
     <button className="sort-toggle" type="button" aria-label="이름 정렬 방식" aria-pressed=${reverseName} onClick=${() => setReverseName(!reverseName)}>${reverseName ? '가나다 역순' : '가나다순'}</button>
     <button className="sort-toggle" type="button" aria-label="학년 정렬 방식" aria-pressed=${byGrade} onClick=${() => setByGrade(!byGrade)}>${byGrade ? '학년별' : '학년무관'}</button>
+    <button className=${'sort-toggle' + (!schoolFilter ? ' on' : '')} type="button" aria-label="전체 학교급 필터" aria-pressed=${!schoolFilter} onClick=${() => setSchoolFilter('')}>전체</button>
     ${[['초등', '초등학교'], ['중등', '중학교'], ['고등', '고등학교']].map(([label, value]) => html`<button key=${value} className=${'sort-toggle' + (schoolFilter === value ? ' on' : '')} type="button" aria-label=${label + ' 필터'} aria-pressed=${schoolFilter === value} onClick=${() => { setSchoolFilter(schoolFilter === value ? '' : value); setByGrade(true); }}>${label}</button>`)}
     <span></span>
   </div>`;
@@ -1560,7 +1562,7 @@ function Today({ S, date, today, setAtt, toggleItem, goSettings, backupDays, onR
           <p>등록된 원생 ${S.students.length}명은 ${[...new Set(S.students.flatMap(s => s.days || []))].sort().map(d => DOW[d]).join('') || '요일 미지정'}요일에 와요. 설정에서 원생의 요일을 고쳐주세요.</p>
           <div className="btns" style=${{ justifyContent: 'center' }}><button className="btn sm pri" onClick=${goSettings}>설정에서 요일 고치기</button></div></div></div>`
         : html`<div className="list tbl">${filterControls}<div className="card empty"><b>${schoolFilter ? '선택한 학교급에 해당하는 원생이 없어요' : '이 날짜에 나오는 원생이 없어요'}</b>
-          <p>${schoolFilter ? '다른 학교급 필터를 누르거나 같은 필터를 다시 눌러 전체를 보세요.' : '원생은 등원 시작일부터 나와요. 다른 날짜로 이동해보세요.'}</p></div></div>`)
+          <p>${schoolFilter ? '전체 버튼을 누르거나 다른 학교급 필터를 선택해 보세요.' : '원생은 등원 시작일부터 나와요. 다른 날짜로 이동해보세요.'}</p></div></div>`)
       : html`<div className="list tbl">
           ${filterControls}
           ${help && html`<div className="gnote">출결 버튼을 누를 때마다 등원 → 지각 → 결석 → 미입력 순서로 바뀌어요. 숙제는 기본이 없음이고, 누를 때마다 ○(완료), △(일부), ✕(안함), 없음이에요.</div>`}
