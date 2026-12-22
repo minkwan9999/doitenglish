@@ -491,8 +491,10 @@ body{font-synthesis:none}
    업데이트할 때: VERSION 올리고 CHANGELOG 맨 위에 한 줄 추가
    ============================================================ */
 const APP_NAME = '두잇위드';
-const VERSION = '1.0.6';
+const VERSION = '1.0.8';
 const CHANGELOG = [
+  { v: '1.0.8', d: '2026-12-22', n: ['현황 리포트 건수를 일일 작성 횟수가 아닌 주차 수로 표시해요.'] },
+  { v: '1.0.7', d: '2026-12-22', n: ['학년별 숙제 항목 대상을 학교급과 학년 버튼으로 한 번에 선택해요.'] },
   { v: '1.0.6', d: '2026-12-22', n: ['숙제 항목을 학교급과 학년별로 따로 설정하고 오늘 화면에서 해당 학년 항목을 표시해요.'] },
   { v: '1.0.5', d: '2026-12-13', n: ['관리자 화면에서 계정별 방문 수와 실제 화면 사용 시간을 확인할 수 있어요.'] },
   { v: '1.0.4', d: '2026-12-01', n: ['리포트 작성 화면에서 저장 전 미리보기 버튼을 제거해요.'] },
@@ -1566,7 +1568,8 @@ function ParentView({ d, back, state, retry }) {
   const homeworkTotalLabel = monthHomeworkTotals.done + monthHomeworkTotals.partial + monthHomeworkTotals.missed
     ? '완료 ' + monthHomeworkTotals.done + '건 · 일부 ' + monthHomeworkTotals.partial + '건 · 안함 ' + monthHomeworkTotals.missed + '건'
     : '이번 달 숙제 기록 없음';
-  const reportTotalLabel = Array.isArray(d.q) ? '이번 달 ' + monthReports.length + '건' : '리포트 정보 확인 불가';
+  const monthReportWeekCount = new Set(monthReports.map(r => reportDisplayPeriod(r.start, r.end).start)).size;
+  const reportTotalLabel = Array.isArray(d.q) ? '이번 달 ' + monthReportWeekCount + '건' : '리포트 정보 확인 불가';
   return html`<div className="wrap pv pvfix">
     ${back && html`<div className="pv-fixed" style=${{ padding: '10px 0 0' }}><button className="link" onClick=${back}>← 앱으로 돌아가기</button></div>`}
     <div className="pv-head pv-fixed">
@@ -1663,10 +1666,11 @@ function Stats({ S, ym, copy, makeLink, onPreview, toast, cloud, onEditReport, o
           const homeworkRecorded = homeworkTotals.d + homeworkTotals.h + homeworkTotals.n;
           const homeworkRate = homeworkRecorded ? Math.round(homeworkTotals.d / homeworkRecorded * 100) : null;
           const studentReports = monthlyReports.filter(x => x.studentId === st.id).sort((a, b) => (b.periodEnd || '').localeCompare(a.periodEnd || ''));
+          const studentReportWeekCount = new Set(studentReports.map(x => reportDisplayPeriod(x.periodStart, x.periodEnd).start)).size;
           return html`<div className="mrow" key=${st.id}>
             <button className="head" aria-expanded=${isOpen} onClick=${() => setOpen(isOpen ? null : st.id)}>
               <span className="nm">${st.name}</span>
-              ${cell('p', r.p)}${cell('l', r.l)}${cell('a', r.a)}${cell('h', r.hwN)}${cell('r', studentReports.length)}
+              ${cell('p', r.p)}${cell('l', r.l)}${cell('a', r.a)}${cell('h', r.hwN)}${cell('r', studentReportWeekCount)}
             </button>
             ${isOpen && html`<div className="detail">
               <div className="btns">
@@ -1701,7 +1705,7 @@ function Stats({ S, ym, copy, makeLink, onPreview, toast, cloud, onEditReport, o
               </div>
               <div>숙제 안함: ${hl.length ? '' : '없음'}</div>
               ${hl.map(line => html`<div key=${line} style=${{ paddingLeft: '10px' }}>${line}</div>`)}
-              <div style=${{ marginTop: '8px' }}>이번 달 리포트: ${studentReports.length}건</div>
+              <div style=${{ marginTop: '8px' }}>이번 달 리포트: ${studentReportWeekCount}건</div>
               ${studentReports.length ? html`
                 <section className="stats-report-section"><table className="stats-report-table"><thead><tr><th className="report-period">리포트</th><th className="report-study">학습 내용</th><th className="report-evaluation">종합평가</th><th className="report-comment">종합코멘트</th></tr></thead><tbody>${studentReports.map(x => { const summary = reportSummary(x); const deleteKey = 'report-' + x.id; const isDaily = x.periodStart === x.periodEnd; const dateLabel = isDaily ? html`<span className="report-date-label">${Number(x.periodEnd.slice(8, 10))}일</span><span className="report-weekday">(${DOW[parseYmd(x.periodEnd).getDay()]})</span>` : periodLabel(x.periodStart, x.periodEnd); return html`<tr key=${x.id}><td>${dateLabel}<div className="report-date-actions"><button className="btn sm" onClick=${() => onEditReport(x)}>수정</button><button className=${'btn sm danger' + (armed === deleteKey ? ' armed' : '')} onClick=${() => { if (armed === deleteKey) { onDeleteReport(x); disarm(); } else arm(deleteKey); }}>${armed === deleteKey ? '확인' : '삭제'}</button></div></td><td className="report-content">${summary.study}</td><td className="report-content">${summary.evaluation}</td><td className="report-content">${summary.comment}</td></tr>`; })}</tbody></table></section>
               ` : html`<div className="note" style=${{ marginTop: '6px' }}>이번 달 작성된 리포트가 없어요.</div>`}
@@ -2559,8 +2563,7 @@ function Settings({ S, mutate, replaceAll, toast, date, cloud, onPreviewUpdate }
   const [edit, setEdit] = useState(null); // {type, obj}
   const [pending, setPending] = useState(null);
   const initialHomeworkGrade = S.students.find(st => homeworkGradeKey(st));
-  const [homeworkSchoolLevel, setHomeworkSchoolLevel] = useState(() => initialHomeworkGrade ? initialHomeworkGrade.schoolLevel : '');
-  const [homeworkGrade, setHomeworkGrade] = useState(() => initialHomeworkGrade ? initialHomeworkGrade.grade : '');
+  const [homeworkTarget, setHomeworkTarget] = useState(() => initialHomeworkGrade ? homeworkGradeKey(initialHomeworkGrade) : '');
   const [slots, setSlots] = useState(null); // null이면 선택한 공통/학년 항목을 그대로 보여줘요.
   const [roomText, setRoomText] = useState(null);
   const [startText, setStartText] = useState(null);
@@ -2633,7 +2636,8 @@ function Settings({ S, mutate, replaceAll, toast, date, cloud, onPreviewUpdate }
   const saveItems = () => {
     const used = slots.map((s, index) => ({ id: s.id, label: s.label.trim(), slot: index })).filter(s => s.label);
     if (!used.length) { toast('숙제 항목을 하나 이상 적어주세요'); return; }
-    const gradeKey = homeworkSchoolLevel && homeworkGrade ? homeworkSchoolLevel + ':' + homeworkGrade : '';
+    const gradeKey = homeworkTarget;
+    const [homeworkSchoolLevel = '', homeworkGrade = ''] = gradeKey.split(':');
     const currentList = gradeKey && S.homeworkByGrade && S.homeworkByGrade[gradeKey] ? S.homeworkByGrade[gradeKey] : S.items;
     const isNewGradeList = !!gradeKey && !(S.homeworkByGrade && S.homeworkByGrade[gradeKey]);
     const savedItems = used.map(item => ({ id: isNewGradeList ? uid() : (currentList[item.slot]?.id || item.id || uid()), label: item.label, slot: item.slot }));
@@ -2702,7 +2706,11 @@ function Settings({ S, mutate, replaceAll, toast, date, cloud, onPreviewUpdate }
 
   const students = S.students.slice().sort(sortByName);
   const ITEM_MAX = 5;
-  const selectedHomeworkKey = homeworkSchoolLevel && homeworkGrade ? homeworkSchoolLevel + ':' + homeworkGrade : '';
+  const selectedHomeworkKey = homeworkTarget;
+  const homeworkTargetOptions = [
+    { key: '', label: '공통' },
+    ...[['초등학교', '초등', 6], ['중학교', '중등', 3], ['고등학교', '고등', 3]].flatMap(([level, short, count]) => Array.from({ length: count }, (_, i) => ({ key: level + ':' + (i + 1), label: short + (i + 1) }))),
+  ];
   const selectedHomeworkItems = selectedHomeworkKey && S.homeworkByGrade && S.homeworkByGrade[selectedHomeworkKey] ? S.homeworkByGrade[selectedHomeworkKey] : S.items;
   const curSlots = (() => { const a = selectedHomeworkItems.slice(0, 5).map(i => ({ id: i.id, label: i.label })); while (a.length < 5) a.push({ id: null, label: '' }); return a; })();
   const shownSlots = slots || curSlots;
@@ -2741,13 +2749,10 @@ function Settings({ S, mutate, replaceAll, toast, date, cloud, onPreviewUpdate }
         </div>
       </div>
       ${homeworkOpen && html`<div>
-      <div className="grid2" style=${{ marginBottom: '10px' }}>
-        <div className="field"><label>적용 대상</label><select className="inp" value=${homeworkSchoolLevel} onChange=${e => { setHomeworkSchoolLevel(e.target.value); setHomeworkGrade(''); setSlots(null); }} aria-label="숙제 적용 학교급">
-          <option value="">학년 미지정 원생 · 공통</option><option value="초등학교">초등학교</option><option value="중학교">중학교</option><option value="고등학교">고등학교</option>
-        </select></div>
-        <div className="field"><label>학년</label><select className="inp" value=${homeworkGrade} disabled=${!homeworkSchoolLevel} onChange=${e => { setHomeworkGrade(e.target.value); setSlots(null); }} aria-label="숙제 적용 학년">
-          <option value="">학년 선택</option>${Array.from({ length: homeworkSchoolLevel === '초등학교' ? 6 : homeworkSchoolLevel ? 3 : 0 }, (_, i) => String(i + 1)).map(n => html`<option key=${n} value=${n}>${n}학년</option>`)}
-        </select></div>
+      <div className="field" style=${{ marginBottom: '10px' }}><label>적용 대상</label>
+        <div className="btns" role="group" aria-label="숙제 적용 대상" style=${{ gap: '6px' }}>
+          ${homeworkTargetOptions.map(option => html`<button key=${option.key || 'common'} className=${'btn sm' + (selectedHomeworkKey === option.key ? ' pri' : '')} type="button" aria-pressed=${selectedHomeworkKey === option.key} onClick=${() => { setHomeworkTarget(option.key); setSlots(null); }}>${option.label}</button>`)}
+        </div>
       </div>
       <p>${selectedHomeworkKey ? (S.homeworkByGrade && S.homeworkByGrade[selectedHomeworkKey] ? '이 학년만 사용하는 숙제 항목이에요.' : '아직 학년별로 저장하지 않아 공통 항목을 보여주고 있어요. 저장하면 이 학년 전용 항목으로 복사돼요.') : '학년을 지정하지 않은 원생에게 적용되는 공통 항목이에요.'} 최대 5개, 이름은 ${ITEM_MAX}글자까지예요. 칸을 비우면 쓰지 않아요. 같은 칸의 이름을 바꾸면 기존 기록에도 새 이름이 표시돼요.</p>
       ${shownSlots.map((s, i) => html`<div className="irow" key=${i}>
