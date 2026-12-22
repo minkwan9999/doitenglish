@@ -18,8 +18,13 @@ declare
   selected_items jsonb;
   school_info jsonb := '{}'::jsonb;
   homework_by_grade jsonb := '{}'::jsonb;
+  homework_common_counts jsonb := '{}'::jsonb;
   school_info_text text;
   homework_by_grade_text text;
+  homework_common_counts_text text;
+  selected_grade_items jsonb;
+  selected_common_items jsonb;
+  common_count integer := 0;
   grade_key text;
   rows_json jsonb;
   reports_json jsonb;
@@ -58,7 +63,32 @@ begin
     if coalesce(homework_by_grade_text, '') <> '' then
       begin homework_by_grade := homework_by_grade_text::jsonb; exception when others then homework_by_grade := '{}'::jsonb; end;
     end if;
-    if homework_by_grade ? grade_key then selected_items := homework_by_grade -> grade_key; end if;
+    select x.entry -> 'items' ->> 0 into homework_common_counts_text
+    from jsonb_array_elements(coalesce(ac.report_defaults, '[]'::jsonb)) as x(entry)
+    where x.entry ->> 'key' = '__homework_common_counts__'
+    limit 1;
+    if coalesce(homework_common_counts_text, '') <> '' then
+      begin homework_common_counts := homework_common_counts_text::jsonb; exception when others then homework_common_counts := '{}'::jsonb; end;
+    end if;
+    if homework_by_grade ? grade_key or homework_common_counts ? grade_key then
+      selected_grade_items := coalesce(homework_by_grade -> grade_key, '[]'::jsonb);
+      if homework_common_counts ? grade_key then
+        common_count := greatest(0, least(5, coalesce((homework_common_counts ->> grade_key)::integer, 0)));
+      else
+        select coalesce(min(c.ord) - 1, least(5, jsonb_array_length(coalesce(ac.items, '[]'::jsonb)), jsonb_array_length(selected_grade_items)))
+          into common_count
+        from jsonb_array_elements(coalesce(ac.items, '[]'::jsonb)) with ordinality as c(e, ord)
+        left join jsonb_array_elements(selected_grade_items) with ordinality as g(e, ord) on g.ord = c.ord
+        where c.ord <= 5 and c.e ->> 'label' is distinct from g.e ->> 'label';
+        select coalesce(jsonb_agg(g.e order by g.ord), '[]'::jsonb) into selected_grade_items
+        from jsonb_array_elements(coalesce(homework_by_grade -> grade_key, '[]'::jsonb)) with ordinality as g(e, ord)
+        where g.ord > common_count;
+      end if;
+      select coalesce(jsonb_agg(c.e order by c.ord), '[]'::jsonb) into selected_common_items
+      from jsonb_array_elements(coalesce(ac.items, '[]'::jsonb)) with ordinality as c(e, ord)
+      where c.ord <= common_count;
+      selected_items := coalesce(selected_common_items, '[]'::jsonb) || coalesce(selected_grade_items, '[]'::jsonb);
+    end if;
   end if;
 
   select coalesce(jsonb_agg(x.e ->> 'label' order by x.ord), '[]'::jsonb)
