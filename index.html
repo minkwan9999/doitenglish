@@ -457,7 +457,7 @@ body{font-synthesis:none}
 .irow{display:flex;align-items:center;gap:8px;margin-bottom:8px}
 .irow .inum{width:20px;text-align:center;color:var(--muted)}
 .irow .inp{flex:1;min-width:0}
-.irow .icnt{width:34px;text-align:right}
+.irow .icnt{width:48px;text-align:right;white-space:nowrap}
 .irow .clear-item{flex:0 0 40px;width:40px;min-width:40px;height:40px;min-height:40px;padding:0;justify-content:center;text-align:center;border-radius:10px;font-size:24px;line-height:1;color:var(--ink)}
 .tab.center{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;line-height:1.15}
 .tab.center .c1{font-size:16px}
@@ -492,8 +492,9 @@ body{font-synthesis:none}
    업데이트할 때: VERSION 올리고 CHANGELOG 맨 위에 한 줄 추가
    ============================================================ */
 const APP_NAME = '두잇위드';
-const VERSION = '1.0.15';
+const VERSION = '1.0.16';
 const CHANGELOG = [
+  { v: '1.0.16', d: '2026-12-22', n: ['숙제 항목 글자 수를 3자/5자처럼 표시해 의미를 분명히 해요.'] },
   { v: '1.0.15', d: '2026-12-22', n: ['숙제 항목 비우기 버튼을 기존 닫기 버튼과 같은 크기와 모양으로 맞춰요.'] },
   { v: '1.0.14', d: '2026-12-22', n: ['공통 항목을 선택하면 자리가 부족할 때 마지막 학년 전용 칸을 한 번에 비워요.'] },
   { v: '1.0.13', d: '2026-12-22', n: ['공통 숙제 목록에서 사용할 항목을 학년별로 직접 고를 수 있어요.'] },
@@ -2869,7 +2870,7 @@ function Settings({ S, mutate, replaceAll, toast, date, cloud, onPreviewUpdate }
         <span className="inum">${(selectedHomeworkKey ? selectedCommonCount : 0) + i + 1}</span>
         <input className="inp" maxLength=${ITEM_MAX} value=${s.label} placeholder=${'숙제' + (i + 1)} aria-label=${'숙제 ' + (i + 1) + ' 이름'}
           onChange=${e => setSlots(shownSlots.map((x, j) => (j === i ? { ...x, label: e.target.value.slice(0, ITEM_MAX) } : x)))} />
-        <span className="sub icnt">${[...s.label].length}/${ITEM_MAX}</span>
+        <span className="sub icnt">${[...s.label].length}자/${ITEM_MAX}자</span>
         <button className="btn sm clear-item" type="button" aria-label=${'숙제 ' + (i + 1) + ' 항목 비우기'} title="항목 비우기" onClick=${() => setSlots(shownSlots.map((x, j) => (j === i ? { ...x, label: '' } : x)))}>×</button>
       </div>`)}
       ${slotsChanged && html`<p className="note" role="status" style=${{ margin: '4px 0 8px', color: 'var(--late)' }}>아직 저장하지 않았어요. 오른쪽 위의 저장을 눌러야 적용돼요.</p>`}
