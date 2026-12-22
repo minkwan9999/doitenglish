@@ -210,6 +210,7 @@ main.wrap{padding-bottom:calc(var(--tab-h) + 28px + var(--sab))}
 .mhead span{text-align:center}.mhead span:first-child{text-align:left}.mhead span:last-child{text-align:right}
 .detail{margin-top:8px;font-size:13px;color:var(--muted)}
 .stats-report-section{margin-top:12px}
+.stats-report-entry{margin-top:10px}
 .stats-report-section h4{margin:0 0 5px;font-size:13px;color:var(--ink)}
 .stats-report-table{width:100%;table-layout:fixed;border-collapse:collapse;font-size:12px;color:var(--ink)}
 .stats-report-table th,.stats-report-table td{padding:6px;border:1px solid var(--line);text-align:left;vertical-align:top}
@@ -492,8 +493,9 @@ body{font-synthesis:none}
    업데이트할 때: VERSION 올리고 CHANGELOG 맨 위에 한 줄 추가
    ============================================================ */
 const APP_NAME = '두잇위드';
-const VERSION = '1.0.16';
+const VERSION = '1.0.17';
 const CHANGELOG = [
+  { v: '1.0.17', d: '2026-12-22', n: ['현황의 각 리포트를 리포트 1, 2처럼 별도 표로 나눠 보여줘요.'] },
   { v: '1.0.16', d: '2026-12-22', n: ['숙제 항목 글자 수를 3자/5자처럼 표시해 의미를 분명히 해요.'] },
   { v: '1.0.15', d: '2026-12-22', n: ['숙제 항목 비우기 버튼을 기존 닫기 버튼과 같은 크기와 모양으로 맞춰요.'] },
   { v: '1.0.14', d: '2026-12-22', n: ['공통 항목을 선택하면 자리가 부족할 때 마지막 학년 전용 칸을 한 번에 비워요.'] },
@@ -1778,7 +1780,7 @@ function Stats({ S, ym, copy, makeLink, onPreview, toast, cloud, onEditReport, o
               ${hl.map(line => html`<div key=${line} style=${{ paddingLeft: '10px' }}>${line}</div>`)}
               <div style=${{ marginTop: '8px' }}>이번 달 리포트: ${studentReportWeekCount}건</div>
               ${studentReports.length ? html`
-                <section className="stats-report-section"><table className="stats-report-table"><thead><tr><th className="report-period">리포트</th><th className="report-study">학습 내용</th><th className="report-evaluation">종합평가</th><th className="report-comment">종합코멘트</th></tr></thead><tbody>${studentReports.map(x => { const summary = reportSummary(x); const deleteKey = 'report-' + x.id; const isDaily = x.periodStart === x.periodEnd; const dateLabel = isDaily ? html`<span className="report-date-label">${Number(x.periodEnd.slice(8, 10))}일</span><span className="report-weekday">(${DOW[parseYmd(x.periodEnd).getDay()]})</span>` : periodLabel(x.periodStart, x.periodEnd); return html`<tr key=${x.id}><td>${dateLabel}<div className="report-date-actions"><button className="btn sm" onClick=${() => onEditReport(x)}>수정</button><button className=${'btn sm danger' + (armed === deleteKey ? ' armed' : '')} onClick=${() => { if (armed === deleteKey) { onDeleteReport(x); disarm(); } else arm(deleteKey); }}>${armed === deleteKey ? '확인' : '삭제'}</button></div></td><td className="report-content">${summary.study}</td><td className="report-content">${summary.evaluation}</td><td className="report-content">${summary.comment}</td></tr>`; })}</tbody></table></section>
+                <section className="stats-report-section">${studentReports.map((x, i) => { const summary = reportSummary(x); const deleteKey = 'report-' + x.id; const isDaily = x.periodStart === x.periodEnd; const dateLabel = isDaily ? html`<span className="report-date-label">${Number(x.periodEnd.slice(8, 10))}일</span><span className="report-weekday">(${DOW[parseYmd(x.periodEnd).getDay()]})</span>` : periodLabel(x.periodStart, x.periodEnd); return html`<div className="stats-report-entry" key=${x.id}><h4>리포트 ${i + 1}</h4><table className="stats-report-table"><thead><tr><th className="report-period">일자</th><th className="report-study">학습 내용</th><th className="report-evaluation">종합평가</th><th className="report-comment">종합코멘트</th></tr></thead><tbody><tr><td>${dateLabel}<div className="report-date-actions"><button className="btn sm" onClick=${() => onEditReport(x)}>수정</button><button className=${'btn sm danger' + (armed === deleteKey ? ' armed' : '')} onClick=${() => { if (armed === deleteKey) { onDeleteReport(x); disarm(); } else arm(deleteKey); }}>${armed === deleteKey ? '확인' : '삭제'}</button></div></td><td className="report-content">${summary.study}</td><td className="report-content">${summary.evaluation}</td><td className="report-content">${summary.comment}</td></tr></tbody></table></div>`; })}</section>
               ` : html`<div className="note" style=${{ marginTop: '6px' }}>이번 달 작성된 리포트가 없어요.</div>`}
             </div>`}
           </div>`;
