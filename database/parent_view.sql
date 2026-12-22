@@ -1,5 +1,4 @@
--- 학부모 출결 링크(#s=)가 호출하는 기존 parent_view(text, integer) 함수를 수정합니다.
--- academies.items의 앞 5개만 반환하고, 나머지 구형 숙제 기록은 삭제하지 않습니다.
+-- 학부모 출결 링크(#s=)용: 학생 학교급·학년에 맞는 숙제 항목을 반환합니다.
 
 create or replace function public.parent_view(
   p_token text,
@@ -16,6 +15,12 @@ declare
   ac public.academies%rowtype;
   today date := (now() at time zone 'Asia/Seoul')::date;
   labels jsonb;
+  selected_items jsonb;
+  school_info jsonb := '{}'::jsonb;
+  homework_by_grade jsonb := '{}'::jsonb;
+  school_info_text text;
+  homework_by_grade_text text;
+  grade_key text;
   rows_json jsonb;
   reports_json jsonb;
   from_day date;
@@ -36,9 +41,29 @@ begin
     coalesce(s.since, date '2000-01-01')
   );
 
+  selected_items := coalesce(ac.items, '[]'::jsonb);
+  select x.entry -> 'items' ->> 0 into school_info_text
+  from jsonb_array_elements(coalesce(ac.report_defaults, '[]'::jsonb)) as x(entry)
+  where x.entry ->> 'key' = '__student_school_info__'
+  limit 1;
+  if coalesce(school_info_text, '') <> '' then
+    begin school_info := school_info_text::jsonb; exception when others then school_info := '{}'::jsonb; end;
+  end if;
+  grade_key := coalesce(school_info -> s.id::text ->> 'schoolLevel', '') || ':' || coalesce(school_info -> s.id::text ->> 'grade', '');
+  if grade_key <> ':' then
+    select x.entry -> 'items' ->> 0 into homework_by_grade_text
+    from jsonb_array_elements(coalesce(ac.report_defaults, '[]'::jsonb)) as x(entry)
+    where x.entry ->> 'key' = '__homework_by_grade__'
+    limit 1;
+    if coalesce(homework_by_grade_text, '') <> '' then
+      begin homework_by_grade := homework_by_grade_text::jsonb; exception when others then homework_by_grade := '{}'::jsonb; end;
+    end if;
+    if homework_by_grade ? grade_key then selected_items := homework_by_grade -> grade_key; end if;
+  end if;
+
   select coalesce(jsonb_agg(x.e ->> 'label' order by x.ord), '[]'::jsonb)
     into labels
-  from jsonb_array_elements(coalesce(ac.items, '[]'::jsonb))
+  from jsonb_array_elements(coalesce(selected_items, '[]'::jsonb))
     with ordinality as x(e, ord)
   where x.ord <= 5;
 
@@ -48,7 +73,7 @@ begin
       coalesce(a.status, ''),
       (
         select coalesce(string_agg(coalesce(h.status, '-'), '' order by x.ord), '')
-        from jsonb_array_elements(coalesce(ac.items, '[]'::jsonb))
+        from jsonb_array_elements(coalesce(selected_items, '[]'::jsonb))
           with ordinality as x(e, ord)
         left join public.homework h
           on h.owner_id = s.owner_id
@@ -79,7 +104,7 @@ begin
           and h2.day = d.day
           and exists (
             select 1
-            from jsonb_array_elements(coalesce(ac.items, '[]'::jsonb))
+            from jsonb_array_elements(coalesce(selected_items, '[]'::jsonb))
               with ordinality as x(e, ord)
             where x.ord <= 5
               and h2.item_id = x.e ->> 'id'
@@ -116,6 +141,4 @@ end;
 $function$;
 
 grant execute on function public.parent_view(text, integer) to anon, authenticated;
--- Remove the text-only overload introduced during troubleshooting so #s RPC resolves unambiguously.
-drop function if exists public.parent_view(text);
 notify pgrst, 'reload schema';

@@ -491,8 +491,9 @@ body{font-synthesis:none}
    업데이트할 때: VERSION 올리고 CHANGELOG 맨 위에 한 줄 추가
    ============================================================ */
 const APP_NAME = '두잇위드';
-const VERSION = '1.0.5';
+const VERSION = '1.0.6';
 const CHANGELOG = [
+  { v: '1.0.6', d: '2026-12-22', n: ['숙제 항목을 학교급과 학년별로 따로 설정하고 오늘 화면에서 해당 학년 항목을 표시해요.'] },
   { v: '1.0.5', d: '2026-12-13', n: ['관리자 화면에서 계정별 방문 수와 실제 화면 사용 시간을 확인할 수 있어요.'] },
   { v: '1.0.4', d: '2026-12-01', n: ['리포트 작성 화면에서 저장 전 미리보기 버튼을 제거해요.'] },
   { v: '1.0.3', d: '2026-12-01', n: ['오늘 화면에서 리포트 작성 여부를 ○·×로 표시하고, 작성·수정 버튼을 아이콘으로 바꿔요.'] },
@@ -791,6 +792,7 @@ const REPORT_COMMENT_PRESET_KEY = '__report_comment_templates__';
 const REPORT_ITEM_PRESET_KEY = '__report_item_templates__';
 const STUDENT_SCHOOL_INFO_KEY = '__student_school_info__';
 const REPORT_NEXT_STEP_PRESET_KEY = '__report_next_step_templates__';
+const HOMEWORK_BY_GRADE_KEY = '__homework_by_grade__';
 const DEFAULT_REPORT_COMMENT_TEMPLATES = [
   '오늘 학습 내용을 잘 이해하고 수업에 성실히 참여했습니다.',
   '배운 내용을 잘 적용했습니다. 꾸준한 복습으로 실력을 다져가겠습니다.',
@@ -808,7 +810,7 @@ const DEFAULT_REPORT_NEXT_STEP_TEMPLATES = [
 const WEEKDAYS = [1, 2, 3, 4, 5];
 const ALL_DAYS = [0, 1, 2, 3, 4, 5, 6];
 const cleanReportDefaults = value => Array.isArray(value)
-  ? value.filter(g => g && typeof g.key === 'string' && g.key !== REPORT_COMMENT_PRESET_KEY && g.key !== REPORT_ITEM_PRESET_KEY && g.key !== STUDENT_SCHOOL_INFO_KEY && g.key !== REPORT_NEXT_STEP_PRESET_KEY).map(g => ({ key: g.key, items: Array.isArray(g.items) ? g.items.map(x => String(x || '').trim()).filter(Boolean) : [] }))
+  ? value.filter(g => g && typeof g.key === 'string' && g.key !== REPORT_COMMENT_PRESET_KEY && g.key !== REPORT_ITEM_PRESET_KEY && g.key !== STUDENT_SCHOOL_INFO_KEY && g.key !== REPORT_NEXT_STEP_PRESET_KEY && g.key !== HOMEWORK_BY_GRADE_KEY).map(g => ({ key: g.key, items: Array.isArray(g.items) ? g.items.map(x => String(x || '').trim()).filter(Boolean) : [] }))
   : null;
 const cleanReportCommentTemplates = value => Array.isArray(value) ? value.map(x => String(x || '').trim()).filter(Boolean) : DEFAULT_REPORT_COMMENT_TEMPLATES.slice();
 const cleanReportNextStepTemplates = value => Array.isArray(value) ? value.map(x => String(x || '').trim()).filter(Boolean) : DEFAULT_REPORT_NEXT_STEP_TEMPLATES.slice();
@@ -831,17 +833,36 @@ const extractStudentSchoolInfo = value => {
   const raw = value.find(g => g && g.key === STUDENT_SCHOOL_INFO_KEY)?.items?.[0];
   try { const parsed = JSON.parse(raw || '{}'); return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {}; } catch (_) { return {}; }
 };
-const packReportDefaults = (groups, comments, itemTemplates, studentSchoolInfo = {}, nextStepTemplates = DEFAULT_REPORT_NEXT_STEP_TEMPLATES) => [
+const cleanHomeworkByGrade = value => value && typeof value === 'object' && !Array.isArray(value)
+  ? Object.fromEntries(Object.entries(value).filter(([key, items]) => key && Array.isArray(items)).map(([key, items]) => [key, items.filter(it => it && String(it.label || '').trim()).map(it => ({ id: String(it.id || uid()), label: String(it.label).trim().slice(0, 5) })).slice(0, 5)]))
+  : {};
+const extractHomeworkByGrade = value => {
+  if (!Array.isArray(value)) return {};
+  const raw = value.find(g => g && g.key === HOMEWORK_BY_GRADE_KEY)?.items?.[0];
+  try { return cleanHomeworkByGrade(JSON.parse(raw || '{}')); } catch (_) { return {}; }
+};
+const packReportDefaults = (groups, comments, itemTemplates, studentSchoolInfo = {}, nextStepTemplates = DEFAULT_REPORT_NEXT_STEP_TEMPLATES, homeworkByGrade = {}) => [
   ...(cleanReportDefaults(groups) || []),
   { key: REPORT_COMMENT_PRESET_KEY, items: cleanReportCommentTemplates(comments) },
   { key: REPORT_ITEM_PRESET_KEY, items: cleanReportItemTemplates(itemTemplates) },
   { key: STUDENT_SCHOOL_INFO_KEY, items: [JSON.stringify(studentSchoolInfo)] },
   { key: REPORT_NEXT_STEP_PRESET_KEY, items: cleanReportNextStepTemplates(nextStepTemplates) },
+  { key: HOMEWORK_BY_GRADE_KEY, items: [JSON.stringify(cleanHomeworkByGrade(homeworkByGrade))] },
 ];
+const homeworkGradeKey = student => student && student.schoolLevel && student.grade ? student.schoolLevel + ':' + student.grade : '';
+const homeworkItemsFor = (state, student) => {
+  const key = homeworkGradeKey(student);
+  return key && state.homeworkByGrade && Object.prototype.hasOwnProperty.call(state.homeworkByGrade, key) ? state.homeworkByGrade[key] : state.items;
+};
+const homeworkGradeLabel = student => homeworkGradeKey(student) ? student.schoolLevel + ' ' + student.grade + '학년' : '학년 미지정 · 공통';
+const allHomeworkItems = state => {
+  const items = [...(state.items || []), ...Object.values(state.homeworkByGrade || {}).flat()];
+  return [...new Map(items.map(it => [it.id, it])).values()];
+};
 /* 등원 요일 지정 기능 스위치. false면 모든 원생이 매일 나오고 요일 화면은 숨겨져요. 나중에 다시 쓰려면 true로 바꾸면 돼요 */
 const USE_WEEKDAYS = false;
 const newState = () => ({
-  v: DATA_VER, room: '두잇잉글리쉬', items: [], students: [], att: {}, hw: {}, reports: [], reportDefaults: null, reportComments: DEFAULT_REPORT_COMMENT_TEMPLATES.slice(), reportItemTemplates: [], reportNextStepTemplates: DEFAULT_REPORT_NEXT_STEP_TEMPLATES.slice(),
+  v: DATA_VER, room: '두잇잉글리쉬', items: [], homeworkByGrade: {}, students: [], att: {}, hw: {}, reports: [], reportDefaults: null, reportComments: DEFAULT_REPORT_COMMENT_TEMPLATES.slice(), reportItemTemplates: [], reportNextStepTemplates: DEFAULT_REPORT_NEXT_STEP_TEMPLATES.slice(),
   tpl: { ...DEFAULT_TPL }, created: ymd(new Date()), start: ymd(new Date()), theme: 'light', lastBackup: null,
 });
 const mkItems = labels => labels.map(l => ({ id: uid(), label: l }));
@@ -908,6 +929,7 @@ function normalize(raw) {
   const o = {
     ...base, ...r,
     items: Array.isArray(r.items) && r.items.length ? r.items : mkItems(DEFAULT_ITEMS),
+    homeworkByGrade: cleanHomeworkByGrade(r.homeworkByGrade || extractHomeworkByGrade(r.reportDefaults)),
     students: (Array.isArray(r.students) ? r.students : []).map(s => (s.token ? s : Object.assign({}, s, { token: newToken() }))).map(s => (!USE_WEEKDAYS && !(s.days && s.days.length === 7) ? Object.assign({}, s, { days: ALL_DAYS }) : s)),
     att: r.att && typeof r.att === 'object' ? r.att : {},
     hw: r.hw && typeof r.hw === 'object' ? r.hw : {},
@@ -1043,7 +1065,7 @@ function useCloud(S, setS, skipDiff) {
       if (work.acad) {
         const academyRow = { owner_id: uid, room: S0.room, start_date: S0.start, items: S0.items, updated_at: new Date().toISOString() };
         if (reportDefaultsColumn.current !== false) {
-          r = await sb.from('academies').upsert({ ...academyRow, report_defaults: packReportDefaults(S0.reportDefaults, S0.reportComments, S0.reportItemTemplates, Object.fromEntries(S0.students.filter(s => s.schoolLevel || s.grade).map(s => [s.id, { schoolLevel: s.schoolLevel || '', grade: s.grade || '' }])), S0.reportNextStepTemplates) }, { onConflict: 'owner_id' });
+          r = await sb.from('academies').upsert({ ...academyRow, report_defaults: packReportDefaults(S0.reportDefaults, S0.reportComments, S0.reportItemTemplates, Object.fromEntries(S0.students.filter(s => s.schoolLevel || s.grade).map(s => [s.id, { schoolLevel: s.schoolLevel || '', grade: s.grade || '' }])), S0.reportNextStepTemplates, S0.homeworkByGrade) }, { onConflict: 'owner_id' });
           if (r.error && isMissingReportDefaultsColumn(r.error)) reportDefaultsColumn.current = false;
         }
         if (reportDefaultsColumn.current === false) r = await sb.from('academies').upsert(academyRow, { onConflict: 'owner_id' });
@@ -1122,7 +1144,7 @@ function useCloud(S, setS, skipDiff) {
     if (skipDiff.current) { skipDiff.current = false; return; }
     if (!session) return;
     const d = dirtyRef.current;
-    if (prev.room !== S.room || prev.start !== S.start || JSON.stringify(prev.items) !== JSON.stringify(S.items) || JSON.stringify(prev.reportDefaults || null) !== JSON.stringify(S.reportDefaults || null) || JSON.stringify(prev.reportComments || []) !== JSON.stringify(S.reportComments || []) || JSON.stringify(prev.reportItemTemplates || []) !== JSON.stringify(S.reportItemTemplates || []) || JSON.stringify(prev.reportNextStepTemplates || []) !== JSON.stringify(S.reportNextStepTemplates || []) || JSON.stringify(prev.students.map(x => [x.id, x.schoolLevel || '', x.grade || ''])) !== JSON.stringify(S.students.map(x => [x.id, x.schoolLevel || '', x.grade || '']))) d.acad = true;
+    if (prev.room !== S.room || prev.start !== S.start || JSON.stringify(prev.items) !== JSON.stringify(S.items) || JSON.stringify(prev.homeworkByGrade || {}) !== JSON.stringify(S.homeworkByGrade || {}) || JSON.stringify(prev.reportDefaults || null) !== JSON.stringify(S.reportDefaults || null) || JSON.stringify(prev.reportComments || []) !== JSON.stringify(S.reportComments || []) || JSON.stringify(prev.reportItemTemplates || []) !== JSON.stringify(S.reportItemTemplates || []) || JSON.stringify(prev.reportNextStepTemplates || []) !== JSON.stringify(S.reportNextStepTemplates || []) || JSON.stringify(prev.students.map(x => [x.id, x.schoolLevel || '', x.grade || ''])) !== JSON.stringify(S.students.map(x => [x.id, x.schoolLevel || '', x.grade || '']))) d.acad = true;
     const key = s => JSON.stringify(s.students.map(x => [x.id, x.name, x.days, x.token, x.since || '', x.schoolLevel || '', x.grade || '']));
     if (key(prev) !== key(S)) {
       d.students = true;
@@ -1247,6 +1269,7 @@ function useCloud(S, setS, skipDiff) {
       setS(prev => normalize(Object.assign({}, prev, {
         room: ac.data ? ac.data.room : prev.room, start: ac.data ? ac.data.start_date : prev.start,
         items: ac.data && ac.data.items && ac.data.items.length ? ac.data.items : prev.items,
+        homeworkByGrade: ac.data && Object.prototype.hasOwnProperty.call(ac.data, 'report_defaults') ? extractHomeworkByGrade(ac.data.report_defaults) : prev.homeworkByGrade,
         reportDefaults: ac.data && Object.prototype.hasOwnProperty.call(ac.data, 'report_defaults') ? cleanReportDefaults(ac.data.report_defaults) : prev.reportDefaults,
         reportComments: ac.data && Object.prototype.hasOwnProperty.call(ac.data, 'report_defaults') ? extractReportCommentTemplates(ac.data.report_defaults) : prev.reportComments,
         reportItemTemplates: ac.data && Object.prototype.hasOwnProperty.call(ac.data, 'report_defaults') ? extractReportItemTemplates(ac.data.report_defaults) : prev.reportItemTemplates,
@@ -1287,7 +1310,7 @@ function decPayload(s) {
 }
 function buildPayload(S, st) {
   const today = ymd(new Date());
-  const items = S.items.slice(0, 5);
+  const items = homeworkItemsFor(S, st).slice(0, 5);
   const rows = [];
   for (let k = 0; k < 90; k++) {
     const d = addDays(today, -k);
@@ -1365,14 +1388,14 @@ function parseBulk(text, dflt) {
 }
 
 /* ---------- 숙제 ---------- */
-const hwIssues = (S, rec) => {
+const hwIssues = (S, st, rec) => {
   const out = { n: [], p: [] };
   if (!rec || !rec.x) return out;
-  S.items.forEach(it => { const v = rec.x[it.id]; if (v === 'n') out.n.push(it.label); if (v === 'p') out.p.push(it.label); });
+  homeworkItemsFor(S, st).forEach(it => { const v = rec.x[it.id]; if (v === 'n') out.n.push(it.label); if (v === 'h') out.p.push(it.label); });
   return out;
 };
 function buildMessage(S, st, date, rec) {
-  const iss = hwIssues(S, rec);
+  const iss = hwIssues(S, st, rec);
   const hasIssue = iss.n.length + iss.p.length > 0;
   const parts = [];
   if (iss.n.length) parts.push('안 한 것: ' + iss.n.join(', '));
@@ -1401,7 +1424,8 @@ function monthStats(S, ym) {
     const day = Number(d.slice(8));
     Object.keys(S.hw[d]).forEach(id => {
       const r = res[id]; const x = S.hw[d][id] && S.hw[d][id].x; if (!r || !x) return;
-      S.items.forEach(it => { if (x[it.id] === 'n') { r.hwN++; (r.hwBy[it.id] = r.hwBy[it.id] || []).push(day); } });
+      const student = S.students.find(s => s.id === id);
+      homeworkItemsFor(S, student).forEach(it => { if (x[it.id] === 'n') { r.hwN++; (r.hwBy[it.id] = r.hwBy[it.id] || []).push(day); } });
     });
   });
   return res;
@@ -1432,14 +1456,18 @@ function Today({ S, date, today, setAtt, toggleItem, goSettings, backupDays, onR
   if (date > today) return html`<div className="card empty"><b>아직 오지 않은 날이에요</b><p>${fmtLong(date)}에 오는 원생은 ${list.length}명이에요. 그날이 되면 출결과 숙제를 입력할 수 있어요.</p></div>`;
   const recs = S.att[date] || {};
   const hws = S.hw[date] || {};
-  const attendanceItems = S.items.slice(0, 5);
+  const hasGradeHomework = Object.keys(S.homeworkByGrade || {}).length > 0;
   const reportStudents = new Set((S.reports || []).filter(r => r.periodStart === date && r.periodEnd === date).map(r => r.studentId));
-  const cols = '58px 58px repeat(' + attendanceItems.length + ', minmax(0, 1fr)) 30px 42px';
+  const groupByGrade = byGrade || hasGradeHomework;
   const studentGroups = [];
+  const groupMap = new Map();
   list.forEach(st => {
-    const groupLabel = !byGrade ? '' : st.schoolLevel ? st.schoolLevel + (st.grade ? ' ' + st.grade + '학년' : ' · 학년 미지정') : '학년 미지정';
-    let group = studentGroups[studentGroups.length - 1];
-    if (!group || group.label !== groupLabel) { group = { label: groupLabel, students: [] }; studentGroups.push(group); }
+    const key = groupByGrade ? (homeworkGradeKey(st) || 'unassigned') : 'all';
+    let group = groupMap.get(key);
+    if (!group) {
+      group = { key, label: groupByGrade ? homeworkGradeLabel(st) : '', students: [] };
+      groupMap.set(key, group); studentGroups.push(group);
+    }
     group.students.push(st);
   });
   return html`<div>
@@ -1461,11 +1489,16 @@ function Today({ S, date, today, setAtt, toggleItem, goSettings, backupDays, onR
             <span></span>
           </div>
           ${help && html`<div className="gnote">출결 버튼을 누를 때마다 등원 → 지각 → 결석 → 미입력 순서로 바뀌어요. 숙제는 기본이 없음이고, 누를 때마다 ○(완료), △(일부), ✕(안함), 없음이에요.</div>`}
-          <div className="thead" style=${{ gridTemplateColumns: cols }}>
-            <span className="c-name">이름</span><span>출결</span>
-            ${attendanceItems.map((it, i) => html`<span key=${it.id} className=${i === 0 ? 'hw0' : ''}>${it.label}</span>`)}<span style=${{ gridColumn: 'span 2' }}>리포트</span>
-          </div>
-          ${studentGroups.flatMap(group => [byGrade && html`<div className="grade-group">${group.label} · ${group.students.length}명</div>`, ...group.students.map(st => {
+          ${studentGroups.map(group => {
+            const attendanceItems = homeworkItemsFor(S, group.students[0]).slice(0, 5);
+            const cols = '58px 58px repeat(' + attendanceItems.length + ', minmax(0, 1fr)) 30px 42px';
+            return html`<section className="grade-table" key=${group.key}>
+            ${groupByGrade && html`<div className="grade-group">${group.label} · ${group.students.length}명</div>`}
+            <div className="thead" style=${{ gridTemplateColumns: cols }}>
+              <span className="c-name">이름</span><span>출결</span>
+              ${attendanceItems.map((it, i) => html`<span key=${it.id} className=${i === 0 ? 'hw0' : ''}>${it.label}</span>`)}<span style=${{ gridColumn: 'span 2' }}>리포트</span>
+            </div>
+            ${group.students.map(st => {
             const rec = recs[st.id];
             const eff = rec ? rec.s : '';
             const x = (hws[st.id] && hws[st.id].x) || {};
@@ -1480,7 +1513,9 @@ function Today({ S, date, today, setAtt, toggleItem, goSettings, backupDays, onR
               <span className=${'rpt-mark ' + (reportStudents.has(st.id) ? 'yes' : 'no')} aria-label=${reportStudents.has(st.id) ? '리포트 작성됨' : '리포트 미작성'}>${reportStudents.has(st.id) ? '○' : '×'}</span>
               <button className="rpt-icon-btn" aria-label=${st.name + ' 리포트 ' + (reportStudents.has(st.id) ? '수정' : '작성')} title=${reportStudents.has(st.id) ? '리포트 수정' : '리포트 작성'} onClick=${() => onReport(st)}>${reportStudents.has(st.id) ? '✎' : '＋'}</button>
             </div>`;
-          })])}
+            })}
+            </section>`;
+          })}
         </div>`}
   </div>`;
 }
@@ -1586,7 +1621,7 @@ function Stats({ S, ym, copy, makeLink, onPreview, toast, cloud, onEditReport, o
   const students = S.students.slice().sort(sortByName);
   const monthlyReports = (S.reports || []).filter(r => r.periodEnd && r.periodEnd.startsWith(ym));
   const reportStudentCount = new Set(monthlyReports.map(r => r.studentId)).size;
-  const hwLines = r => S.items.filter(it => r.hwBy[it.id]).map(it => it.label + ': ' + r.hwBy[it.id].length + '회 (' + r.hwBy[it.id].map(d => d + '일').join(', ') + ')');
+  const hwLines = r => allHomeworkItems(S).filter(it => r.hwBy[it.id]).map(it => it.label + ': ' + r.hwBy[it.id].length + '회 (' + r.hwBy[it.id].map(d => d + '일').join(', ') + ')');
   const reportSummary = report => {
     const payload = report.payload || {};
     const items = (payload.groups || []).flatMap(group => (group.items || []).filter(item => (item.label || '').trim()));
@@ -2190,17 +2225,18 @@ function buildXlsx(S) {
     XLSX.utils.book_append_sheet(wb, ws, name);
   };
   add('원생', [['이름', '요일', '등원시작일', '학교급', '학년'], ...S.students.slice().sort(sortByName).map(s => [s.name, (s.days || []).length === 7 ? '매일' : (s.days || []).map(d => DOW[d]).join(''), s.since || '', s.schoolLevel || '', s.grade ? s.grade + '학년' : ''])], [16, 12, 14, 14, 10]);
-  add('숙제항목', [['항목'], ...S.items.map(i => [i.label])], [16]);
+  add('숙제항목', [['학교급', '학년', '항목'], ...S.items.map(i => ['공통', '', i.label]), ...Object.entries(S.homeworkByGrade || {}).flatMap(([key, items]) => { const [schoolLevel, grade] = key.split(':'); return items.map(i => [schoolLevel, grade + '학년', i.label]); })], [14, 10, 16]);
   const att = [['날짜', '이름', '상태']];
   Object.keys(S.att).sort().forEach(d => Object.keys(S.att[d]).forEach(id => {
     if (nameOf[id] && ATT_LABEL[S.att[d][id].s]) att.push([d, nameOf[id], ATT_LABEL[S.att[d][id].s]]);
   }));
   add('출결', att, [14, 16, 10]);
   const hw = [['날짜', '이름', '항목', '상태']];
+  const studentById = Object.fromEntries(S.students.map(s => [s.id, s]));
   Object.keys(S.hw).sort().forEach(d => Object.keys(S.hw[d]).forEach(id => {
     const x = (S.hw[d][id] && S.hw[d][id].x) || {};
     if (!nameOf[id]) return;
-    S.items.forEach(it => { if (HW_LABEL[x[it.id]]) hw.push([d, nameOf[id], it.label, HW_LABEL[x[it.id]]]); });
+    homeworkItemsFor(S, studentById[id]).forEach(it => { if (HW_LABEL[x[it.id]]) hw.push([d, nameOf[id], it.label, HW_LABEL[x[it.id]]]); });
   }));
   add('숙제', hw, [14, 16, 14, 10]);
   const reportRows = [['기간 시작', '기간 끝', '이름', '영역별 학습 항목(JSON)', '학습 태도', '과제 수행도', '이해도', '종합 코멘트', '다음 목표(JSON)', '공유 토큰']];
@@ -2244,9 +2280,21 @@ function parseXlsx(buf, S) {
     const st = { id: uid(), name, days: !USE_WEEKDAYS ? ALL_DAYS : (days.length ? days : (/매일/.test(dayText) ? ALL_DAYS : WEEKDAYS)), token: newToken(), since: normDate(r[2]) || '', schoolLevel: validSchoolLevel, grade: validGrade };
     idByName[name] = st.id; students.push(st);
   });
-  const labels = [...new Set((rows('숙제항목') || []).map(r => String(r[0] || '').trim()).filter(Boolean))];
-  const items = labels.length ? labels.map(l => S.items.find(o => o.label === l) || { id: uid(), label: l }) : mkItems(DEFAULT_ITEMS);
-  const itemId = {}; items.forEach(i => { itemId[i.label] = i.id; });
+  const homeworkItemRows = rows('숙제항목') || [];
+  const commonLabels = [];
+  const importedGradeLabels = {};
+  homeworkItemRows.forEach(r => {
+    const first = String(r[0] || '').trim();
+    const second = String(r[1] || '').trim();
+    const third = String(r[2] || '').trim();
+    if (third && first === '공통') commonLabels.push(third);
+    else if (third && ['초등학교', '중학교', '고등학교'].includes(first)) {
+      const grade = (second.match(/[1-6]/) || [])[0];
+      if (grade) (importedGradeLabels[first + ':' + grade] = importedGradeLabels[first + ':' + grade] || []).push(third);
+    } else if (first && !third) commonLabels.push(first); // 이전 백업 형식
+  });
+  const items = commonLabels.length ? [...new Set(commonLabels)].map(label => S.items.find(o => o.label === label) || { id: uid(), label }) : (S.items.length ? S.items.slice(0, 5) : mkItems(DEFAULT_ITEMS));
+  const homeworkByGrade = Object.fromEntries(Object.entries(importedGradeLabels).map(([key, labels]) => [key, [...new Set(labels)].slice(0, 5).map(label => (S.homeworkByGrade?.[key] || []).find(item => item.label === label) || { id: uid(), label })]));
   let skipped = 0, nAtt = 0, nHw = 0;
   const att = {}, hw = {};
   (rows('출결') || []).forEach(r => {
@@ -2258,7 +2306,10 @@ function parseXlsx(buf, S) {
   (rows('숙제') || []).forEach(r => {
     if (!String(r[0] || '').trim() && !String(r[1] || '').trim()) return;
     if (String(r[3] || '').trim() === '없음') return; // 빈칸과 같아서 기록하지 않음
-    const d = normDate(r[0]), id = idByName[String(r[1] || '').trim()], iid = itemId[String(r[2] || '').trim()], k = HW_KEY[String(r[3] || '').trim()];
+    const d = normDate(r[0]), id = idByName[String(r[1] || '').trim()], k = HW_KEY[String(r[3] || '').trim()];
+    const student = students.find(st => st.id === id);
+    const itemList = homeworkItemsFor({ items, homeworkByGrade }, student);
+    const iid = itemList.find(item => item.label === String(r[2] || '').trim())?.id;
     if (!d || !id || !iid || !k) { skipped++; return; }
     hw[d] = hw[d] || {}; hw[d][id] = hw[d][id] || { r: true, x: {}, m: '' }; hw[d][id].x[iid] = k; nHw++;
   });
@@ -2293,7 +2344,7 @@ function parseXlsx(buf, S) {
   const reportComments = commentRows ? cleanReportCommentTemplates(commentRows.map(r => r[0])) : (S.reportComments || DEFAULT_REPORT_COMMENT_TEMPLATES.slice());
   const nextStepRows = rows('다음 학습 목표 문구');
   const reportNextStepTemplates = nextStepRows ? cleanReportNextStepTemplates(nextStepRows.map(r => r[0])) : (S.reportNextStepTemplates || DEFAULT_REPORT_NEXT_STEP_TEMPLATES.slice());
-  const next = { ...freshState(), room, items, students, att, hw, reports, reportComments, reportNextStepTemplates, tpl: S.tpl, created: S.created, start, lastBackup: ymd(new Date()) };
+  const next = { ...freshState(), room, items, homeworkByGrade, students, att, hw, reports, reportComments, reportNextStepTemplates, tpl: S.tpl, created: S.created, start, lastBackup: ymd(new Date()) };
   return { next, summary: { students: students.length, att: nAtt, hw: nHw, reports: reports.length, skipped } };
 }
 
@@ -2507,7 +2558,10 @@ function Settings({ S, mutate, replaceAll, toast, date, cloud, onPreviewUpdate }
   const dev = taps >= 5;
   const [edit, setEdit] = useState(null); // {type, obj}
   const [pending, setPending] = useState(null);
-  const [slots, setSlots] = useState(null); // null이면 바꾼 게 없음, 아니면 [{id,label}] 칸 목록
+  const initialHomeworkGrade = S.students.find(st => homeworkGradeKey(st));
+  const [homeworkSchoolLevel, setHomeworkSchoolLevel] = useState(() => initialHomeworkGrade ? initialHomeworkGrade.schoolLevel : '');
+  const [homeworkGrade, setHomeworkGrade] = useState(() => initialHomeworkGrade ? initialHomeworkGrade.grade : '');
+  const [slots, setSlots] = useState(null); // null이면 선택한 공통/학년 항목을 그대로 보여줘요.
   const [roomText, setRoomText] = useState(null);
   const [startText, setStartText] = useState(null);
   const [armed, arm, disarm] = useArm();
@@ -2577,13 +2631,33 @@ function Settings({ S, mutate, replaceAll, toast, date, cloud, onPreviewUpdate }
     disarm();
   };
   const saveItems = () => {
-    const used = slots.map(s => ({ id: s.id, label: s.label.trim() })).filter(s => s.label);
+    const used = slots.map((s, index) => ({ id: s.id, label: s.label.trim(), slot: index })).filter(s => s.label);
     if (!used.length) { toast('숙제 항목을 하나 이상 적어주세요'); return; }
+    const gradeKey = homeworkSchoolLevel && homeworkGrade ? homeworkSchoolLevel + ':' + homeworkGrade : '';
+    const currentList = gradeKey && S.homeworkByGrade && S.homeworkByGrade[gradeKey] ? S.homeworkByGrade[gradeKey] : S.items;
+    const isNewGradeList = !!gradeKey && !(S.homeworkByGrade && S.homeworkByGrade[gradeKey]);
+    const savedItems = used.map(item => ({ id: isNewGradeList ? uid() : (currentList[item.slot]?.id || item.id || uid()), label: item.label, slot: item.slot }));
     const preserved = S.items.slice(5);
-    const allLabels = [...used.map(s => s.label), ...preserved.map(s => s.label)];
+    const allLabels = [...(gradeKey ? [] : preserved.map(s => s.label)), ...used.map(s => s.label)];
     if (new Set(allLabels).size !== allLabels.length) { toast('같은 이름이 있어요. 서로 다르게 적어주세요'); return; }
-    mutate(n => { n.items = [...used.map(s => ({ id: s.id || uid(), label: s.label })), ...preserved]; });
-    setSlots(null); toast('숙제 항목을 저장했어요');
+    mutate(n => {
+      if (!gradeKey) n.items = [...savedItems.map(({ id, label }) => ({ id, label })), ...preserved];
+      else {
+        if (isNewGradeList) {
+          const oldItems = n.items.slice(0, 5);
+          const gradeStudents = new Set(n.students.filter(st => homeworkGradeKey(st) === gradeKey).map(st => st.id));
+          Object.keys(n.hw).forEach(day => Object.keys(n.hw[day] || {}).forEach(studentId => {
+            if (!gradeStudents.has(studentId)) return;
+            const record = n.hw[day][studentId];
+            const nextX = { ...(record.x || {}) };
+            oldItems.forEach((oldItem, index) => { const replacement = savedItems.find(item => item.slot === index); if (replacement && nextX[oldItem.id]) nextX[replacement.id] = nextX[oldItem.id]; });
+            n.hw[day][studentId] = { ...record, x: nextX };
+          }));
+        }
+        n.homeworkByGrade = { ...(n.homeworkByGrade || {}), [gradeKey]: savedItems.map(({ id, label }) => ({ id, label })) };
+      }
+    });
+    setSlots(null); toast(gradeKey ? homeworkSchoolLevel + ' ' + homeworkGrade + '학년 숙제 항목을 저장했어요' : '공통 숙제 항목을 저장했어요');
   };
   const saveStart = () => {
     const v = startText;
@@ -2605,7 +2679,7 @@ function Settings({ S, mutate, replaceAll, toast, date, cloud, onPreviewUpdate }
           if (!a) { const r = rnd(); a = { s: r < 0.82 ? 'p' : r < 0.92 ? 'l' : 'a', t: '' }; n.att[d][st.id] = a; }
           if (a.s !== 'a' && !n.hw[d][st.id]) {
             const x = {};
-            n.items.forEach(it => { const r = rnd(); if (r < 0.7) x[it.id] = 'd'; else if (r < 0.8) x[it.id] = 'n'; });
+            homeworkItemsFor(n, st).forEach(it => { const r = rnd(); if (r < 0.7) x[it.id] = 'd'; else if (r < 0.8) x[it.id] = 'n'; });
             n.hw[d][st.id] = { r: true, x, m: '' };
           }
         });
@@ -2628,7 +2702,9 @@ function Settings({ S, mutate, replaceAll, toast, date, cloud, onPreviewUpdate }
 
   const students = S.students.slice().sort(sortByName);
   const ITEM_MAX = 5;
-  const curSlots = (() => { const a = S.items.slice(0, 5).map(i => ({ id: i.id, label: i.label })); while (a.length < 5) a.push({ id: null, label: '' }); return a; })();
+  const selectedHomeworkKey = homeworkSchoolLevel && homeworkGrade ? homeworkSchoolLevel + ':' + homeworkGrade : '';
+  const selectedHomeworkItems = selectedHomeworkKey && S.homeworkByGrade && S.homeworkByGrade[selectedHomeworkKey] ? S.homeworkByGrade[selectedHomeworkKey] : S.items;
+  const curSlots = (() => { const a = selectedHomeworkItems.slice(0, 5).map(i => ({ id: i.id, label: i.label })); while (a.length < 5) a.push({ id: null, label: '' }); return a; })();
   const shownSlots = slots || curSlots;
   const slotsChanged = slots !== null && JSON.stringify(slots.map(s => s.label.trim())) !== JSON.stringify(curSlots.map(s => s.label));
   return html`<div>
@@ -2658,14 +2734,22 @@ function Settings({ S, mutate, replaceAll, toast, date, cloud, onPreviewUpdate }
 
     <div className="card">
       <div className="chead">
-        <h2>숙제 항목</h2>
+        <h2>학년별 숙제 항목</h2>
         <div className="btns">
           <button className="btn sm" type="button" aria-expanded=${homeworkOpen} onClick=${() => setHomeworkOpen(!homeworkOpen)}>${homeworkOpen ? '접기 ▲' : '펼치기 ▼'}</button>
           ${homeworkOpen && html`<button className="btn sm pri" disabled=${!slotsChanged} onClick=${saveItems}>저장</button>`}
         </div>
       </div>
       ${homeworkOpen && html`<div>
-      <p>모든 원생에게 공통으로 적용돼요. 최대 5개, 이름은 ${ITEM_MAX}글자까지예요. 칸을 비우면 그 숙제는 쓰지 않아요. 같은 칸의 이름을 바꾸면 이전 기록이 새 이름으로 이어져요.</p>
+      <div className="grid2" style=${{ marginBottom: '10px' }}>
+        <div className="field"><label>적용 대상</label><select className="inp" value=${homeworkSchoolLevel} onChange=${e => { setHomeworkSchoolLevel(e.target.value); setHomeworkGrade(''); setSlots(null); }} aria-label="숙제 적용 학교급">
+          <option value="">학년 미지정 원생 · 공통</option><option value="초등학교">초등학교</option><option value="중학교">중학교</option><option value="고등학교">고등학교</option>
+        </select></div>
+        <div className="field"><label>학년</label><select className="inp" value=${homeworkGrade} disabled=${!homeworkSchoolLevel} onChange=${e => { setHomeworkGrade(e.target.value); setSlots(null); }} aria-label="숙제 적용 학년">
+          <option value="">학년 선택</option>${Array.from({ length: homeworkSchoolLevel === '초등학교' ? 6 : homeworkSchoolLevel ? 3 : 0 }, (_, i) => String(i + 1)).map(n => html`<option key=${n} value=${n}>${n}학년</option>`)}
+        </select></div>
+      </div>
+      <p>${selectedHomeworkKey ? (S.homeworkByGrade && S.homeworkByGrade[selectedHomeworkKey] ? '이 학년만 사용하는 숙제 항목이에요.' : '아직 학년별로 저장하지 않아 공통 항목을 보여주고 있어요. 저장하면 이 학년 전용 항목으로 복사돼요.') : '학년을 지정하지 않은 원생에게 적용되는 공통 항목이에요.'} 최대 5개, 이름은 ${ITEM_MAX}글자까지예요. 칸을 비우면 쓰지 않아요. 같은 칸의 이름을 바꾸면 기존 기록에도 새 이름이 표시돼요.</p>
       ${shownSlots.map((s, i) => html`<div className="irow" key=${i}>
         <span className="inum">${i + 1}</span>
         <input className="inp" maxLength=${ITEM_MAX} value=${s.label} placeholder=${'숙제' + (i + 1)} aria-label=${'숙제 ' + (i + 1) + ' 이름'}
