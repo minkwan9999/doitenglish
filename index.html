@@ -493,8 +493,9 @@ body{font-synthesis:none}
    업데이트할 때: VERSION 올리고 CHANGELOG 맨 위에 한 줄 추가
    ============================================================ */
 const APP_NAME = '두잇위드';
-const VERSION = '1.0.18';
+const VERSION = '1.0.19';
 const CHANGELOG = [
+  { v: '1.0.19', d: '2026-12-22', n: ['주차별로 묶인 리포트 건수와 표 개수를 일치시켜요.'] },
   { v: '1.0.18', d: '2026-12-22', n: ['오늘 화면의 학교급 필터에 전체 버튼을 추가해 모든 원생을 다시 볼 수 있어요.'] },
   { v: '1.0.17', d: '2026-12-22', n: ['현황의 각 리포트를 리포트 1, 2처럼 별도 표로 나눠 보여줘요.'] },
   { v: '1.0.16', d: '2026-12-22', n: ['숙제 항목 글자 수를 3자/5자처럼 표시해 의미를 분명히 해요.'] },
@@ -1741,7 +1742,8 @@ function Stats({ S, ym, copy, makeLink, onPreview, toast, cloud, onEditReport, o
           const homeworkRecorded = homeworkTotals.d + homeworkTotals.h + homeworkTotals.n;
           const homeworkRate = homeworkRecorded ? Math.round(homeworkTotals.d / homeworkRecorded * 100) : null;
           const studentReports = monthlyReports.filter(x => x.studentId === st.id).sort((a, b) => (b.periodEnd || '').localeCompare(a.periodEnd || ''));
-          const studentReportWeekCount = new Set(studentReports.map(x => reportDisplayPeriod(x.periodStart, x.periodEnd).start)).size;
+          const studentReportGroups = [...studentReports.reduce((groups, report) => { const period = reportDisplayPeriod(report.periodStart, report.periodEnd); const key = period.start; if (!groups.has(key)) groups.set(key, { key, reports: [] }); groups.get(key).reports.push(report); return groups; }, new Map()).values()];
+          const studentReportWeekCount = studentReportGroups.length;
           return html`<div className="mrow" key=${st.id}>
             <button className="head" aria-expanded=${isOpen} onClick=${() => setOpen(isOpen ? null : st.id)}>
               <span className="nm">${st.name}</span>
@@ -1782,7 +1784,7 @@ function Stats({ S, ym, copy, makeLink, onPreview, toast, cloud, onEditReport, o
               ${hl.map(line => html`<div key=${line} style=${{ paddingLeft: '10px' }}>${line}</div>`)}
               <div style=${{ marginTop: '8px' }}>이번 달 리포트: ${studentReportWeekCount}건</div>
               ${studentReports.length ? html`
-                <section className="stats-report-section">${studentReports.map((x, i) => { const summary = reportSummary(x); const deleteKey = 'report-' + x.id; const isDaily = x.periodStart === x.periodEnd; const dateLabel = isDaily ? html`<span className="report-date-label">${Number(x.periodEnd.slice(8, 10))}일</span><span className="report-weekday">(${DOW[parseYmd(x.periodEnd).getDay()]})</span>` : periodLabel(x.periodStart, x.periodEnd); return html`<div className="stats-report-entry" key=${x.id}><h4>리포트 ${i + 1}</h4><table className="stats-report-table"><thead><tr><th className="report-period">일자</th><th className="report-study">학습 내용</th><th className="report-evaluation">종합평가</th><th className="report-comment">종합코멘트</th></tr></thead><tbody><tr><td>${dateLabel}<div className="report-date-actions"><button className="btn sm" onClick=${() => onEditReport(x)}>수정</button><button className=${'btn sm danger' + (armed === deleteKey ? ' armed' : '')} onClick=${() => { if (armed === deleteKey) { onDeleteReport(x); disarm(); } else arm(deleteKey); }}>${armed === deleteKey ? '확인' : '삭제'}</button></div></td><td className="report-content">${summary.study}</td><td className="report-content">${summary.evaluation}</td><td className="report-content">${summary.comment}</td></tr></tbody></table></div>`; })}</section>
+                <section className="stats-report-section">${studentReportGroups.map((group, i) => html`<div className="stats-report-entry" key=${group.key}><h4>리포트 ${i + 1}</h4><table className="stats-report-table"><thead><tr><th className="report-period">일자</th><th className="report-study">학습 내용</th><th className="report-evaluation">종합평가</th><th className="report-comment">종합코멘트</th></tr></thead><tbody>${group.reports.map(x => { const summary = reportSummary(x); const deleteKey = 'report-' + x.id; const isDaily = x.periodStart === x.periodEnd; const dateLabel = isDaily ? html`<span className="report-date-label">${Number(x.periodEnd.slice(8, 10))}일</span><span className="report-weekday">(${DOW[parseYmd(x.periodEnd).getDay()]})</span>` : periodLabel(x.periodStart, x.periodEnd); return html`<tr key=${x.id}><td>${dateLabel}<div className="report-date-actions"><button className="btn sm" onClick=${() => onEditReport(x)}>수정</button><button className=${'btn sm danger' + (armed === deleteKey ? ' armed' : '')} onClick=${() => { if (armed === deleteKey) { onDeleteReport(x); disarm(); } else arm(deleteKey); }}>${armed === deleteKey ? '확인' : '삭제'}</button></div></td><td className="report-content">${summary.study}</td><td className="report-content">${summary.evaluation}</td><td className="report-content">${summary.comment}</td></tr>`; })}</tbody></table></div>`)}</section>
               ` : html`<div className="note" style=${{ marginTop: '6px' }}>이번 달 작성된 리포트가 없어요.</div>`}
             </div>`}
           </div>`;
