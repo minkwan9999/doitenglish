@@ -495,8 +495,9 @@ body{font-synthesis:none}
    업데이트할 때: VERSION 올리고 CHANGELOG 맨 위에 한 줄 추가
    ============================================================ */
 const APP_NAME = '두잇위드';
-const VERSION = '1.0.22';
+const VERSION = '1.0.23';
 const CHANGELOG = [
+  { v: '1.0.23', d: '2026-12-23', n: ['모바일에서 학부모 링크 복사를 바로 실행해 클립보드 차단을 줄여요.'] },
   { v: '1.0.22', d: '2026-12-23', n: ['학년별/학년무관 버튼을 없앤 뒤 정렬과 학교급 필터를 한 줄에 배치해요.'] },
   { v: '1.0.21', d: '2026-12-23', n: ['오늘 화면에서 학년별/학년무관 전환 버튼을 없애고 학년별 묶음을 기본으로 보여줘요.'] },
   { v: '1.0.20', d: '2026-12-23', n: ['오늘 화면의 학교급 필터를 두 번째 줄로 내려 이름 정렬 버튼 시작점에 맞춰요.'] },
@@ -1754,7 +1755,7 @@ function Stats({ S, ym, copy, makeLink, onPreview, toast, cloud, onEditReport, o
             ${isOpen && html`<div className="detail">
               <div className="btns">
                 <button className="btn sm" disabled=${!(S.reports || []).some(x => x.studentId === st.id)} onClick=${() => onPreview(st)}>학부모 리포트 미리보기</button>
-                <button className="btn sm" onClick=${async () => { const l = await makeLink(st); if (!l) toast('링크를 만들 수 없어요. 로그인과 인터넷 연결을 확인해주세요'); else copy(l, st.name + ' 학부모 링크'); }}>링크 복사</button>
+                <button className="btn sm" onClick=${() => copyParentLink(st)}>링크 복사</button>
                 <button className=${'btn sm' + (armed === 'rg' + st.id ? ' danger armed' : '') + (cloud && cloud.session ? '' : ' dim')} onClick=${() => { if (!(cloud && cloud.session)) { toast('클라우드에 로그인하면 쓸 수 있어요. 설정에서 로그인해주세요'); return; } if (armed === 'rg' + st.id) { cloud.regenToken(st); disarm(); toast('새 링크를 만들었어요. 이전에 보낸 링크는 열리지 않아요'); } else arm('rg' + st.id); }}>${armed === 'rg' + st.id ? '한 번 더' : '링크 새로 만들기'}</button>
               </div>
               <div className="att-month-calendar" aria-label=${ym.slice(0, 4) + '년 ' + m + '월 출결 달력'}>
@@ -3154,15 +3155,25 @@ function App() {
   const since = S.lastBackup || S.created;
   const backupDays = S.students.length ? Math.floor((parseYmd(todayStr) - parseYmd(since)) / 86400000) : null;
 
-  /* 로그인돼 있으면 DB를 읽는 링크(#s=), 아니면 예전처럼 기록을 담은 링크(#p=) */
-  const hashFor = async st => {
+  /* 가능한 경우 탭 이벤트 안에서 바로 링크를 만들어 모바일 클립보드 권한을 유지해요. */
+  const makeLink = st => {
+    const base = linkBase();
+    if (!base) return '';
     if (cloud.session && sb) {
-      if (cloud.hasPending()) { const ok = await cloud.syncNow(); if (!ok) return ''; }
-      return '#s=' + st.token;
+      const link = () => base + '?s=' + encodeURIComponent(st.token);
+      return cloud.hasPending() ? cloud.syncNow().then(ok => ok ? link() : '') : link();
     }
-    return '#p=' + encPayload(buildPayload(S, st));
+    return base + '?p=' + encPayload(buildPayload(S, st));
   };
-  const makeLink = async st => { const base = linkBase(); if (!base) return ''; const h = await hashFor(st); return h ? base + '?' + h.slice(1) : ''; };
+  const copyParentLink = st => {
+    const finish = link => {
+      if (!link) toast('링크를 만들 수 없어요. 로그인과 인터넷 연결을 확인해주세요');
+      else copy(link, st.name + ' 학부모 링크');
+    };
+    const link = makeLink(st);
+    if (link && typeof link.then === 'function') link.then(finish).catch(() => finish(''));
+    else finish(link);
+  };
   const makeReportLink = async report => {
     if (!(cloud.session && sb)) return '';
     if (cloud.hasPending() && !(await cloud.syncNow())) return '';
