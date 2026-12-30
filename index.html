@@ -39,7 +39,8 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
 main.wrap{padding-bottom:calc(var(--tab-h) + 28px + var(--sab))}
 
 /* 상단 */
-.top{position:relative;display:flex;justify-content:flex-end;align-items:center;gap:6px;padding:14px 0 4px}
+.academy-header-row{display:flex;padding:12px 0 0}
+.top{position:relative;display:flex;justify-content:flex-end;align-items:center;gap:6px;padding:8px 0 4px}
 .room{font-weight:700;font-size:13px;color:var(--muted)}
 .version-tag{font-size:10px;font-weight:500;color:var(--muted);white-space:nowrap}
 .gear{border:1px solid var(--line);background:var(--surface);border-radius:10px;height:40px;padding:0 14px;font-weight:500}
@@ -252,6 +253,7 @@ main.wrap{padding-bottom:calc(var(--tab-h) + 28px + var(--sab))}
 .sheet-bg{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:20;display:flex;align-items:flex-end;justify-content:center}
 .sheet{background:var(--surface);width:100%;max-width:520px;border-radius:16px 16px 0 0;padding:16px 16px calc(16px + var(--sab))}
 .ver{text-align:center;color:var(--muted);font-size:13px;font-weight:700;margin:12px 0 0}
+.ver.app-ver{color:var(--ink);font-family:'Jua','Noto Sans KR',sans-serif;font-size:18px;font-weight:400;margin:18px 0 4px}
 @media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
 @media (max-width:360px){.sb{width:50px}.mrow .head,.mhead{grid-template-columns:1fr 32px 32px 32px 44px 40px}.section-nav button{min-width:50px;padding:0 6px;font-size:12px}.top .btns{gap:3px}.top .gear{padding:0 6px;font-size:12px}}
 .tbl .st .rpt-mark{display:flex;align-items:center;justify-content:center;font-size:17px;font-weight:800;line-height:1}
@@ -495,8 +497,9 @@ body{font-synthesis:none}
    업데이트할 때: VERSION 올리고 CHANGELOG 맨 위에 한 줄 추가
    ============================================================ */
 const APP_NAME = '두잇위드';
-const VERSION = '1.0.24';
+const VERSION = '1.0.25';
 const CHANGELOG = [
+  { v: '1.0.25', d: '2026-12-31', n: ['학원 이름을 맨 윗줄로 올리고, 아래쪽 두잇위드 이름을 더 크고 진하게 표시해요.'] },
   { v: '1.0.24', d: '2026-12-23', n: ['상단에는 학원 이름을 크게 표시하고 두잇위드 앱 이름과 버전은 아래로 옮겨요. 설정 항목 이름을 학원(교습) 이름으로 바꿔요.'] },
   { v: '1.0.23', d: '2026-12-23', n: ['모바일에서 학부모 링크 복사를 바로 실행해 클립보드 차단을 줄여요.'] },
   { v: '1.0.22', d: '2026-12-23', n: ['학년별/학년무관 버튼을 없앤 뒤 정렬과 학교급 필터를 한 줄에 배치해요.'] },
@@ -3255,6 +3258,7 @@ function App() {
   const subStatsOn = inStats;
   return html`<div>
     <div className="wrap topwrap">
+      <div className="academy-header-row"><span className="academy-header-name" title=${S.room}>${S.room}</span></div>
       <div className="top">
         ${cloud.session && html`<span className=${'sdot ' + (cloud.status.s === 'error' ? 'err' : cloud.status.s === 'syncing' || cloud.pendingN > 0 || cloud.needsChoice ? 'wait' : 'ok')} role="img" aria-label=${cloud.status.s === 'error' ? '올리지 못한 기록이 있어요' : cloud.needsChoice ? '기기와 클라우드 데이터를 확인해주세요' : cloud.pendingN > 0 ? '올리는 중' : '클라우드에 저장됨'}></span>`}
         ${cloud.isAdmin && !reportEditing && html`<button className=${'gear admin-shortcut' + (adminShown ? ' on' : '')} aria-pressed=${adminShown} onClick=${() => { setAdminOpen(!adminShown); setSettingsOpen(false); }}>관리자</button>`}
@@ -3266,9 +3270,7 @@ function App() {
         </div>
       </div>
       <div className="header-action-row">
-        <div className="header-action-left">
-          <span className="academy-header-name" title=${S.room}>${S.room}</span>
-        </div>
+        <div className="header-action-left"></div>
         <div className="header-action-right">
           <div className="subnav-date" aria-label=${inStats ? '현황 월 이동' : inReports && reportEditingWeekly ? '리포트 주차 이동' : '날짜 이동'}><button className="date-current" type="button" aria-label=${inStats ? centerMain + ' 월 선택' : fmtLong(date) + ' 날짜 선택'} aria-haspopup="dialog" onClick=${openDatePicker}><span aria-live="polite">${centerMain}</span></button><button type="button" aria-label=${inStats ? '이전 달' : inReports && reportEditingWeekly ? '이전 주차' : '전날'} disabled=${atStart} onClick=${goPrev}>◀</button><button type="button" aria-label=${inStats ? '다음 달' : inReports && reportEditingWeekly ? '다음 주차' : '다음날'} disabled=${!inStats && date >= todayStr} onClick=${goNext}>▶</button></div>
           ${(settingsOpen || adminShown) && html`<button className="settings-close" type="button" aria-label=${adminShown ? '관리자 닫기' : '설정 닫기'} title=${adminShown ? '관리자 닫기' : '설정 닫기'} onClick=${() => { setSettingsOpen(false); setAdminOpen(false); }}>×</button>`}
@@ -3287,7 +3289,7 @@ function App() {
           ? html`<${Today} S=${S} date=${date} today=${todayStr} setAtt=${setAtt} toggleItem=${toggleItem}
               goSettings=${() => setSettingsOpen(true)} backupDays=${backupDays} onReport=${st => showReports(st.id, date)} reverseName=${reverseName} setReverseName=${setReverseName} schoolFilter=${schoolFilter} setSchoolFilter=${setSchoolFilter} />`
           : html`<${Stats} S=${S} ym=${ym} copy=${copy} makeLink=${makeLink} onPreview=${onPreview} toast=${toast} cloud=${cloud} onEditReport=${editReportFromStats} onDeleteReport=${report => { mutate(n => { n.reports = n.reports.filter(r => r.id !== report.id); }); toast('리포트를 삭제했어요.'); }} initialOpenStudentId=${statsOpenStudentId} />`}
-      <div className="ver">${APP_NAME} · v${VERSION}</div>
+      <div className="ver app-ver">${APP_NAME} · v${VERSION}</div>
     </main>
     ${!settingsOpen && !adminShown && !inReports && html`<nav className="tabs" aria-label="날짜 이동"><div className="in">
       <button className="tab arrow" aria-label=${inStats ? '이전 달' : '전날'} disabled=${atStart} onClick=${goPrev}>‹</button>
